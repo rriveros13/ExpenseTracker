@@ -1,4 +1,5 @@
 using ExpenseTracker.Application.Common;
+using ExpenseTracker.Application.Expenses;
 using ExpenseTracker.Domain.Expenses;
 using ExpenseTracker.Domain.Users;
 using ExpenseTracker.Infrastructure.Persistence;
@@ -107,6 +108,72 @@ public class ExpenseRepositoryTests(PostgresFixture database)
 
         Assert.Empty(page.Items);
         Assert.Equal(1, page.TotalCount);
+    }
+
+    [Fact]
+    public async Task ListAsync_WithRange_ReturnsOnlyExpensesInsideItIncludingBothEdgesOfTheMonth()
+    {
+        var ownerId = await CreateOwnerAsync();
+        var food = await CategoryIdAsync("Food");
+        await _repository.AddAsync(NewExpense(ownerId, food, new DateOnly(2026, 9, 30), "Last day of September"), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, food, new DateOnly(2026, 10, 1), "First day of October"), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, food, new DateOnly(2026, 10, 31), "Last day of October"), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, food, new DateOnly(2026, 11, 1), "First day of November"), Ct);
+        var october = new DateRange(new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 1));
+
+        var page = await _repository.ListAsync(ownerId, october, 1, 10, Ct);
+
+        Assert.Equal(["Last day of October", "First day of October"], page.Items.Select(expense => expense.Description));
+        Assert.Equal(2, page.TotalCount);
+    }
+
+    [Fact]
+    public async Task SummarizeAsync_ReturnsOwnersTotalsPerCategoryInRangeLargestFirst()
+    {
+        var ownerId = await CreateOwnerAsync();
+        var otherUserId = await CreateOwnerAsync();
+        var food = await CategoryIdAsync("Food");
+        var transport = await CategoryIdAsync("Transport");
+        var housing = await CategoryIdAsync("Housing");
+        await _repository.AddAsync(NewExpense(ownerId, food, new DateOnly(2026, 10, 3), amount: 10m), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, food, new DateOnly(2026, 10, 31), amount: 15m), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, transport, new DateOnly(2026, 10, 1), amount: 7m), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, food, new DateOnly(2026, 9, 30), amount: 100m), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, housing, new DateOnly(2026, 11, 1), amount: 20m), Ct);
+        await _repository.AddAsync(NewExpense(otherUserId, food, new DateOnly(2026, 10, 10), amount: 50m), Ct);
+        var october = new DateRange(new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 1));
+
+        var totals = await _repository.SummarizeAsync(ownerId, october, Ct);
+
+        Assert.Equal(
+            [new CategoryTotal(food, "Food", 25m, 2), new CategoryTotal(transport, "Transport", 7m, 1)],
+            totals);
+    }
+
+    [Fact]
+    public async Task SummarizeAsync_AddsMoneyExactly()
+    {
+        // numeric(12,2) + decimal: 0.10 + 0.20 is exactly 0.30 (with binary floating point it would not be).
+        var ownerId = await CreateOwnerAsync();
+        var health = await CategoryIdAsync("Health");
+        await _repository.AddAsync(NewExpense(ownerId, health, Today, amount: 0.10m), Ct);
+        await _repository.AddAsync(NewExpense(ownerId, health, Today, amount: 0.20m), Ct);
+
+        var totals = await _repository.SummarizeAsync(ownerId, DateRange.All, Ct);
+
+        Assert.Equal(0.30m, Assert.Single(totals).Total);
+    }
+
+    [Fact]
+    public async Task SummarizeAsync_WithNoExpensesInRange_ReturnsEmpty()
+    {
+        var ownerId = await CreateOwnerAsync();
+        await _repository.AddAsync(NewExpense(ownerId, await CategoryIdAsync("Food"), new DateOnly(2026, 10, 15)), Ct);
+        var january = new DateRange(new DateOnly(2026, 1, 1), new DateOnly(2026, 2, 1));
+
+        var totals = await _repository.SummarizeAsync(ownerId, january, Ct);
+
+        Assert.Empty(totals);
     }
 
     [Fact]
