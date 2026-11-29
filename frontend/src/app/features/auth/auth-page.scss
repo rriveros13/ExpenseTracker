@@ -1,0 +1,32 @@
+// Shared by the login and register pages: a centered card that fills small screens.
+:host {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.form-error {
+  margin: 16px 0 0;
+  color: var(--mat-sys-error);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px 16px;
+}
