@@ -1,26 +1,31 @@
 // Helpers for months written as "yyyy-MM", the format the API uses for its month filter and summary.
 
-// Red phase stubs: implemented in the next commit.
-const notImplemented = (): never => {
-  throw new Error('Not implemented');
-};
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** The current month on the user's device. */
-export function currentMonth(_now: Date = new Date()): string {
-  return notImplemented();
+export function currentMonth(now: Date = new Date()): string {
+  return format(now.getFullYear(), now.getMonth() + 1);
 }
 
 /** True for "yyyy-MM" with a month between 01 and 12. */
-export function isMonth(_value: unknown): _value is string {
-  return notImplemented();
+export function isMonth(value: unknown): value is string {
+  return typeof value === 'string' && MONTH_PATTERN.test(value);
 }
 
 /** The month `delta` months before (negative) or after (positive) `month`. */
-export function addMonths(_month: string, _delta: number): string {
-  return notImplemented();
+export function addMonths(month: string, delta: number): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  // Date normalizes overflowing months (e.g. month 13 becomes January of the next year).
+  const shifted = new Date(year, monthNumber - 1 + delta, 1);
+  return format(shifted.getFullYear(), shifted.getMonth() + 1);
 }
 
 /** Readable name, e.g. "November 2026". */
-export function monthLabel(_month: string, _locale = 'en-US'): string {
-  return notImplemented();
+export function monthLabel(month: string, locale = 'en-US'): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return new Date(year, monthNumber - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+}
+
+function format(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, '0')}`;
 }
