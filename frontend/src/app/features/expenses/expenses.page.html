@@ -6,7 +6,26 @@
   </a>
 </header>
 
-@let current = state();
+<nav class="month-nav" aria-label="Choose a month">
+  <button mat-icon-button type="button" (click)="showMonth(-1)" aria-label="Previous month">
+    <mat-icon>chevron_left</mat-icon>
+  </button>
+  <h2 class="month-label" aria-live="polite">{{ selectedMonthLabel() }}</h2>
+  <button mat-icon-button type="button" (click)="showMonth(1)" [disabled]="isLatestMonth()" aria-label="Next month">
+    <mat-icon>chevron_right</mat-icon>
+  </button>
+</nav>
+
+<section class="summary" aria-label="Month summary">
+  @let currentSummary = summary();
+  @if (currentSummary.status === 'loaded') {
+    <app-expense-summary [summary]="currentSummary.value" />
+  } @else if (currentSummary.status === 'error') {
+    <p class="summary-error">The month summary could not be loaded.</p>
+  }
+</section>
+
+@let current = list();
 
 @if (current.status === 'loading') {
   <mat-progress-bar mode="indeterminate" aria-label="Loading expenses" />
@@ -15,15 +34,15 @@
     <p>{{ current.message }}</p>
     <button mat-stroked-button type="button" (click)="reload()">Try again</button>
   </div>
-} @else if (current.page.totalCount === 0) {
+} @else if (current.value.totalCount === 0) {
   <div class="message">
-    <p>No expenses yet. Add the first one to start tracking where your money goes.</p>
+    <p>No expenses in {{ selectedMonthLabel() }}.</p>
     <a mat-stroked-button routerLink="/expenses/new">Add an expense</a>
   </div>
 } @else {
   @if (isHandset()) {
     <ul class="cards">
-      @for (expense of current.page.items; track expense.id) {
+      @for (expense of current.value.items; track expense.id) {
         <li>
           <mat-card appearance="outlined">
             <mat-card-content class="card-content">
@@ -35,14 +54,14 @@
             </mat-card-content>
             <mat-card-actions align="end">
               <a mat-button [routerLink]="['/expenses', expense.id, 'edit']">Edit</a>
-              <button mat-button type="button" (click)="confirmDelete(expense, current.page.items.length)">Delete</button>
+              <button mat-button type="button" (click)="confirmDelete(expense, current.value.items.length)">Delete</button>
             </mat-card-actions>
           </mat-card>
         </li>
       }
     </ul>
   } @else {
-    <table mat-table [dataSource]="current.page.items" class="expenses-table">
+    <table mat-table [dataSource]="current.value.items" class="expenses-table">
       <ng-container matColumnDef="expenseDate">
         <th mat-header-cell *matHeaderCellDef>Date</th>
         <td mat-cell *matCellDef="let expense">{{ expense.expenseDate | date: 'mediumDate' }}</td>
@@ -73,7 +92,7 @@
             mat-icon-button
             type="button"
             [attr.aria-label]="'Delete ' + expense.description"
-            (click)="confirmDelete(expense, current.page.items.length)"
+            (click)="confirmDelete(expense, current.value.items.length)"
           >
             <mat-icon>delete</mat-icon>
           </button>
@@ -86,9 +105,9 @@
   }
 
   <mat-paginator
-    [length]="current.page.totalCount"
-    [pageIndex]="current.page.page - 1"
-    [pageSize]="current.page.pageSize"
+    [length]="current.value.totalCount"
+    [pageIndex]="current.value.page - 1"
+    [pageSize]="current.value.pageSize"
     [pageSizeOptions]="pageSizeOptions"
     (page)="changePage($event)"
     aria-label="Choose a page of expenses"

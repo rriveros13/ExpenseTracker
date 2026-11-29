@@ -12,6 +12,29 @@
   }
 }
 
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.month-label {
+  min-width: 180px;
+  margin: 0;
+  text-align: center;
+  font: var(--mat-sys-title-large);
+}
+
+.summary {
+  margin-bottom: 16px;
+}
+
+.summary-error {
+  color: var(--mat-sys-error);
+}
+
 .message {
   padding: 32px 16px;
   text-align: center;
