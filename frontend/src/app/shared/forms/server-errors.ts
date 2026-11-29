@@ -1,17 +1,49 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormGroup } from '@angular/forms';
 import { ProblemDetails } from '../../core/models/api.models';
 
-// Red phase stubs: implemented in the next commit.
+const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
+const OFFLINE_MESSAGE = 'Could not reach the server. Please try again.';
 
 /** Problem details sent by the API with an HTTP error, if any. */
-export function problemOf(_error: unknown): ProblemDetails | null {
-  throw new Error('Not implemented');
+export function problemOf(error: unknown): ProblemDetails | null {
+  if (!(error instanceof HttpErrorResponse)) {
+    return null;
+  }
+
+  const body: unknown = error.error;
+  return body !== null && typeof body === 'object' ? (body as ProblemDetails) : null;
 }
 
 /**
- * Shows the API's validation errors on the matching form controls and returns a message for anything
- * that cannot be placed on a field (or null when every error found its field).
+ * Shows the API's validation errors on the matching form controls (as a "server" error) and returns a
+ * message for anything that cannot be placed on a field, or null when every error found its field.
+ * The server remains the source of truth for business rules; client-side validators are only a convenience.
  */
-export function applyServerErrors(_form: FormGroup, _error: unknown): string | null {
-  throw new Error('Not implemented');
+export function applyServerErrors(form: FormGroup, error: unknown): string | null {
+  if (error instanceof HttpErrorResponse && error.status === 0) {
+    return OFFLINE_MESSAGE;
+  }
+
+  const problem = problemOf(error);
+  if (!problem) {
+    return GENERIC_MESSAGE;
+  }
+
+  if (!problem.errors) {
+    return problem.detail ?? GENERIC_MESSAGE;
+  }
+
+  const unplaced: string[] = [];
+  for (const [field, messages] of Object.entries(problem.errors)) {
+    const control = form.get(field);
+    if (control) {
+      control.setErrors({ server: messages[0] });
+      control.markAsTouched();
+    } else {
+      unplaced.push(...messages);
+    }
+  }
+
+  return unplaced.length > 0 ? unplaced.join(' ') : null;
 }
