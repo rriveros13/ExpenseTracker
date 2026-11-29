@@ -50,25 +50,31 @@ public sealed class ExpenseRepository(NpgsqlDataSource dataSource) : IExpenseRep
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
-    // Red phase: the date range is accepted but not applied yet; implemented in F3.2.
     public async Task<PagedList<Expense>> ListAsync(
         Guid ownerId, DateRange range, int page, int pageSize, CancellationToken cancellationToken)
     {
+        // Half-open range (>= from AND < to) keeps the last day of a month and can use ix_expenses_user_date.
         // id is the final tie-breaker so the order (and therefore paging) is stable.
         const string pageSql = """
             SELECT id, user_id, category_id, description, amount, expense_date, created_at, updated_at
             FROM expenses
-            WHERE user_id = @user_id
+            WHERE user_id = @user_id AND expense_date >= @from AND expense_date < @to
             ORDER BY expense_date DESC, created_at DESC, id DESC
             LIMIT @limit OFFSET @offset
             """;
 
-        const string countSql = "SELECT count(*) FROM expenses WHERE user_id = @user_id";
+        const string countSql = """
+            SELECT count(*)
+            FROM expenses
+            WHERE user_id = @user_id AND expense_date >= @from AND expense_date < @to
+            """;
 
         var items = new List<Expense>();
         await using (var command = dataSource.CreateCommand(pageSql))
         {
             command.Parameters.AddWithValue("user_id", ownerId);
+            command.Parameters.AddWithValue("from", range.From);
+            command.Parameters.AddWithValue("to", range.ToExclusive);
             command.Parameters.AddWithValue("limit", pageSize);
             command.Parameters.AddWithValue("offset", (long)(page - 1) * pageSize);
 
@@ -81,14 +87,45 @@ public sealed class ExpenseRepository(NpgsqlDataSource dataSource) : IExpenseRep
 
         await using var countCommand = dataSource.CreateCommand(countSql);
         countCommand.Parameters.AddWithValue("user_id", ownerId);
+        countCommand.Parameters.AddWithValue("from", range.From);
+        countCommand.Parameters.AddWithValue("to", range.ToExclusive);
         var totalCount = (long)(await countCommand.ExecuteScalarAsync(cancellationToken))!;
 
         return new PagedList<Expense>(items, page, pageSize, (int)totalCount);
     }
 
-    // Red phase stub: implemented in F3.2.
-    public Task<IReadOnlyList<CategoryTotal>> SummarizeAsync(
-        Guid ownerId, DateRange range, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public async Task<IReadOnlyList<CategoryTotal>> SummarizeAsync(
+        Guid ownerId, DateRange range, CancellationToken cancellationToken)
+    {
+        // Aggregation happens in the database: one row per category instead of loading every expense.
+        const string sql = """
+            SELECT c.id, c.name, SUM(e.amount) AS total, COUNT(*) AS expense_count
+            FROM expenses e
+            JOIN categories c ON c.id = e.category_id
+            WHERE e.user_id = @user_id AND e.expense_date >= @from AND e.expense_date < @to
+            GROUP BY c.id, c.name
+            ORDER BY total DESC, c.name
+            """;
+
+        await using var command = dataSource.CreateCommand(sql);
+        command.Parameters.AddWithValue("user_id", ownerId);
+        command.Parameters.AddWithValue("from", range.From);
+        command.Parameters.AddWithValue("to", range.ToExclusive);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        var totals = new List<CategoryTotal>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            totals.Add(new CategoryTotal(
+                CategoryId: reader.GetGuid(0),
+                CategoryName: reader.GetString(1),
+                Total: reader.GetDecimal(2),
+                Count: (int)reader.GetInt64(3)));
+        }
+
+        return totals;
+    }
 
     public async Task<bool> UpdateAsync(Expense expense, CancellationToken cancellationToken)
     {
