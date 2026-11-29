@@ -14,4 +14,13 @@ public static class Paging
 
     public static readonly Error PageSizeInvalid =
         Error.Validation("pageSize", "paging.page_size.invalid", $"Page size must be between 1 and {MaxPageSize}.");
+
+    public static Error[] Validate(int page, int pageSize) =>
+        new[]
+            {
+                page < 1 ? PageInvalid : null,
+                pageSize is < 1 or > MaxPageSize ? PageSizeInvalid : null,
+            }
+            .OfType<Error>()
+            .ToArray();
 }
