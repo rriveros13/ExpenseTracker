@@ -9,17 +9,29 @@ namespace ExpenseTracker.Api.Controllers;
 [Route("api/expenses")]
 public sealed class ExpensesController(ExpenseService expenses) : ApiController
 {
-    /// <summary>Lists the user's expenses, newest first.</summary>
+    /// <summary>Lists the user's expenses, newest first, optionally only those of one month ("YYYY-MM").</summary>
     [HttpGet]
     [ProducesResponseType<PagedList<ExpenseResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> List(
+        [FromQuery] string? month = null,
         [FromQuery] int page = Paging.DefaultPage,
         [FromQuery] int pageSize = Paging.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
         var result = await expenses.ListAsync(
-            User.GetUserId(), new ExpenseListQuery(Page: page, PageSize: pageSize), cancellationToken);
+            User.GetUserId(), new ExpenseListQuery(month, page, pageSize), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Errors);
+    }
+
+    /// <summary>Totals for one month ("YYYY-MM", current UTC month by default), overall and per category.</summary>
+    [HttpGet("summary")]
+    [ProducesResponseType<ExpenseSummaryResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> Summary([FromQuery] string? month, CancellationToken cancellationToken)
+    {
+        var result = await expenses.GetSummaryAsync(User.GetUserId(), month, cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Errors);
     }

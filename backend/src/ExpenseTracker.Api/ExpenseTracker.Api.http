@@ -49,6 +49,14 @@ Content-Type: application/json
 GET {{baseUrl}}/api/expenses?page=1&pageSize=10
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
+### 6b. Only this month's expenses
+GET {{baseUrl}}/api/expenses?month={{$datetime 'yyyy-MM'}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 6c. Monthly summary (current month by default; add ?month=YYYY-MM for another one)
+GET {{baseUrl}}/api/expenses/summary
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
 ### 7. Get the created expense
 GET {{baseUrl}}/api/expenses/{{createExpense.response.body.$.id}}
 Authorization: Bearer {{login.response.body.$.accessToken}}
