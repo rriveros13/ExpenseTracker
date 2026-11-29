@@ -2,9 +2,15 @@ using ExpenseTracker.Domain.Common;
 
 namespace ExpenseTracker.Domain.Users;
 
-/// <summary>Validation errors raised when creating a user. Field names match the API request body.</summary>
+/// <summary>Errors related to users. Validation field names match the API request body.</summary>
 public static class UserErrors
 {
+    public static readonly Error NotFound =
+        Error.NotFound("users.not_found", "User was not found.");
+
+    public static readonly Error EmailAlreadyInUse =
+        Error.Conflict("users.email.already_in_use", "Email is already registered.");
+
     public static readonly Error EmailRequired =
         Error.Validation("email", "users.email.required", "Email is required.");
 

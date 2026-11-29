@@ -42,7 +42,7 @@ public sealed partial class User
     {
         ArgumentNullException.ThrowIfNull(hashPassword);
 
-        var normalizedEmail = email?.Trim().ToLowerInvariant() ?? string.Empty;
+        var normalizedEmail = NormalizeEmail(email);
         var trimmedDisplayName = displayName?.Trim() ?? string.Empty;
 
         var errors = new[]
@@ -66,6 +66,9 @@ public sealed partial class User
             hashPassword(password!),
             createdAt);
     }
+
+    /// <summary>Canonical form used to store and look up emails: trimmed and lower-case.</summary>
+    public static string NormalizeEmail(string? email) => email?.Trim().ToLowerInvariant() ?? string.Empty;
 
     private static Error? ValidateEmail(string email)
     {

@@ -2,7 +2,14 @@
   <!-- Central package management: every NuGet version lives here. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Versions listed here also win for transitive dependencies (avoids NU1605 downgrades). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
+
+  <ItemGroup Label="Transitive pins">
+    <!-- Npgsql.DependencyInjection asks for >= 8.0.0 while Npgsql itself needs >= 10.0.0; align with the .NET 10 runtime. -->
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+  </ItemGroup>
 
   <ItemGroup Label="Api">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
@@ -10,9 +17,9 @@
   </ItemGroup>
 
   <ItemGroup Label="Infrastructure">
-    <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Npgsql.DependencyInjection" Version="10.0.4" />
-    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.15" />
+    <!-- Kept on the same 8.19.x line that JwtBearer 10.0.15 uses: mixing Microsoft.IdentityModel.* versions breaks at runtime. -->
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">
