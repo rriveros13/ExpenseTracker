@@ -1,0 +1,36 @@
+.form-card {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.form-error {
+  margin: 16px 0 0;
+  color: var(--mat-sys-error);
+}
+
+// Phones: one field per row.
+@media (max-width: 599.98px) {
+  .row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

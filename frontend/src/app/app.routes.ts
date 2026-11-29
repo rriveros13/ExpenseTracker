@@ -26,6 +26,16 @@ export const routes: Routes = [
         title: 'My expenses · Expense Tracker',
         loadComponent: () => import('./features/expenses/expenses.page').then((m) => m.ExpensesPage),
       },
+      {
+        path: 'expenses/new',
+        title: 'New expense · Expense Tracker',
+        loadComponent: () => import('./features/expenses/expense-form.page').then((m) => m.ExpenseFormPage),
+      },
+      {
+        path: 'expenses/:id/edit',
+        title: 'Edit expense · Expense Tracker',
+        loadComponent: () => import('./features/expenses/expense-form.page').then((m) => m.ExpenseFormPage),
+      },
     ],
   },
   {

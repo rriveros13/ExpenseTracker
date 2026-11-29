@@ -1,0 +1,68 @@
+<mat-card class="form-card" appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>{{ isEditing() ? 'Edit expense' : 'New expense' }}</mat-card-title>
+  </mat-card-header>
+
+  <mat-card-content>
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading expense" />
+    } @else if (notFound()) {
+      <p class="form-error" role="alert">This expense does not exist or was deleted.</p>
+      <a mat-stroked-button routerLink="/expenses">Back to my expenses</a>
+    } @else {
+      @if (errorMessage(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+      @if (categoriesFailed()) {
+        <p class="form-error" role="alert">Categories could not be loaded. Reload the page to try again.</p>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Description</mat-label>
+          <input matInput formControlName="description" maxlength="200" />
+          @if (validationMessage(form.controls.description, 'Description'); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="row">
+          <mat-form-field appearance="outline">
+            <mat-label>Amount</mat-label>
+            <input matInput type="number" inputmode="decimal" step="0.01" min="0.01" formControlName="amount" />
+            @if (validationMessage(form.controls.amount, 'Amount'); as message) {
+              <mat-error>{{ message }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Date</mat-label>
+            <input matInput type="date" [max]="today" formControlName="expenseDate" />
+            @if (validationMessage(form.controls.expenseDate, 'Date'); as message) {
+              <mat-error>{{ message }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Category</mat-label>
+          <mat-select formControlName="categoryId">
+            @for (category of categories(); track category.id) {
+              <mat-option [value]="category.id">{{ category.name }}</mat-option>
+            }
+          </mat-select>
+          @if (validationMessage(form.controls.categoryId, 'Category'); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="actions">
+          <a mat-button routerLink="/expenses">Cancel</a>
+          <button mat-flat-button type="submit" [disabled]="submitting()">
+            {{ submitting() ? 'Saving…' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    }
+  </mat-card-content>
+</mat-card>
