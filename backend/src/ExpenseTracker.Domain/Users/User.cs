@@ -67,6 +67,12 @@ public sealed partial class User
             createdAt);
     }
 
+    /// <summary>
+    /// Rebuilds a user that was already validated and stored. Used by persistence only; it does not re-validate.
+    /// </summary>
+    public static User Restore(Guid id, string email, string displayName, string passwordHash, DateTimeOffset createdAt) =>
+        new(id, email, displayName, passwordHash, createdAt);
+
     /// <summary>Canonical form used to store and look up emails: trimmed and lower-case.</summary>
     public static string NormalizeEmail(string? email) => email?.Trim().ToLowerInvariant() ?? string.Empty;
 
