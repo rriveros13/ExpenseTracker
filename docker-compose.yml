@@ -1,14 +1,17 @@
 name: expense-tracker
 
+# One command runs the whole app: docker compose up --build  ->  http://localhost:8080
+# Every credential below is a local demo value, documented in the README. Never reuse them for real data.
+
 services:
   db:
     image: postgres:18-alpine
     environment:
-      # Local demo credentials only; documented in the README.
       POSTGRES_DB: expense_tracker
       POSTGRES_USER: expense_tracker
       POSTGRES_PASSWORD: expense_tracker_dev
     ports:
+      # Exposed so the API can also run from the IDE (dotnet run / F5) against this database.
       - "5432:5432"
     volumes:
       # PostgreSQL 18 images store data under /var/lib/postgresql/<version>.
@@ -18,6 +21,27 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # GSS (Kerberos) encryption is not used; disabling it avoids probing for a native library the image lacks.
+      ConnectionStrings__Database: "Host=db;Port=5432;Database=expense_tracker;Username=expense_tracker;Password=expense_tracker_dev;Gss Encryption Mode=Disable"
+      Jwt__SigningKey: "docker-compose-demo-only-signing-key-change-me"
+      DemoData__Enabled: "true"
+      DemoData__Password: "Demo-pass-2026"
+    depends_on:
+      db:
+        # The API creates the schema on startup, so it waits until PostgreSQL accepts connections.
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
 
 volumes:
   db-data:
