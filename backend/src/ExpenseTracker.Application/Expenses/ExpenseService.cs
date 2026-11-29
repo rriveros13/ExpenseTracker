@@ -50,14 +50,28 @@ public sealed class ExpenseService(IExpenseRepository expenses, ICategoryReposit
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var pagingErrors = Paging.Validate(query.Page, query.PageSize);
-        if (pagingErrors.Length > 0)
+        // No month means no date filter. Month and paging problems are reported together.
+        var range = DateRange.All;
+        var errors = Paging.Validate(query.Page, query.PageSize).ToList();
+
+        if (query.Month is not null)
         {
-            return Result<PagedList<ExpenseResponse>>.Failure(pagingErrors);
+            if (MonthPeriod.TryParse(query.Month, out var month))
+            {
+                range = month.ToDateRange();
+            }
+            else
+            {
+                errors.Insert(0, MonthPeriod.InvalidFormat);
+            }
         }
 
-        // Red phase: the month filter is not applied yet; implemented in the next commit.
-        var found = await expenses.ListAsync(userId, DateRange.All, query.Page, query.PageSize, cancellationToken);
+        if (errors.Count > 0)
+        {
+            return Result<PagedList<ExpenseResponse>>.Failure(errors);
+        }
+
+        var found = await expenses.ListAsync(userId, range, query.Page, query.PageSize, cancellationToken);
         var categoryNames = await LoadCategoryNamesAsync(cancellationToken);
 
         return new PagedList<ExpenseResponse>(
@@ -102,9 +116,28 @@ public sealed class ExpenseService(IExpenseRepository expenses, ICategoryReposit
         return ToResponse(expense, categoryNames);
     }
 
-    // Red phase stub: implemented in the next commit.
-    public Task<Result<ExpenseSummaryResponse>> GetSummaryAsync(
-        Guid userId, string? month, CancellationToken cancellationToken) => throw new NotImplementedException();
+    /// <summary>Totals for one month (the current UTC month when none is given), overall and per category.</summary>
+    public async Task<Result<ExpenseSummaryResponse>> GetSummaryAsync(
+        Guid userId, string? month, CancellationToken cancellationToken)
+    {
+        MonthPeriod period;
+        if (month is null)
+        {
+            period = MonthPeriod.FromDate(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime));
+        }
+        else if (!MonthPeriod.TryParse(month, out period))
+        {
+            return MonthPeriod.InvalidFormat;
+        }
+
+        var byCategory = await expenses.SummarizeAsync(userId, period.ToDateRange(), cancellationToken);
+
+        return new ExpenseSummaryResponse(
+            period.ToString(),
+            byCategory.Sum(category => category.Total),
+            byCategory.Sum(category => category.Count),
+            byCategory);
+    }
 
     public async Task<Result> DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
         await expenses.DeleteAsync(id, userId, cancellationToken)
