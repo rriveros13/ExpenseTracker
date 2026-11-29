@@ -1,3 +1,4 @@
+using ExpenseTracker.Application.Common;
 using ExpenseTracker.Domain.Expenses;
 using ExpenseTracker.Domain.Users;
 using ExpenseTracker.Infrastructure.Persistence;
@@ -72,7 +73,7 @@ public class ExpenseRepositoryTests(PostgresFixture database)
         await _repository.AddAsync(NewExpense(otherUserId, food, Today, "Not mine"), Ct);
         await _repository.AddAsync(NewExpense(ownerId, food, Today.AddDays(-1), "Newer"), Ct);
 
-        var page = await _repository.ListAsync(ownerId, 1, 10, Ct);
+        var page = await _repository.ListAsync(ownerId, DateRange.All, 1, 10, Ct);
 
         Assert.Equal(["Newer", "Older"], page.Items.Select(expense => expense.Description));
         Assert.Equal(2, page.TotalCount);
@@ -88,7 +89,7 @@ public class ExpenseRepositoryTests(PostgresFixture database)
             await _repository.AddAsync(NewExpense(ownerId, food, Today.AddDays(-day), $"Expense {day}"), Ct);
         }
 
-        var page = await _repository.ListAsync(ownerId, page: 2, pageSize: 2, Ct);
+        var page = await _repository.ListAsync(ownerId, DateRange.All, page: 2, pageSize: 2, Ct);
 
         Assert.Equal(["Expense 3", "Expense 4"], page.Items.Select(expense => expense.Description));
         Assert.Equal(2, page.Page);
@@ -102,7 +103,7 @@ public class ExpenseRepositoryTests(PostgresFixture database)
         var ownerId = await CreateOwnerAsync();
         await _repository.AddAsync(NewExpense(ownerId, await CategoryIdAsync("Food"), Today), Ct);
 
-        var page = await _repository.ListAsync(ownerId, page: 5, pageSize: 10, Ct);
+        var page = await _repository.ListAsync(ownerId, DateRange.All, page: 5, pageSize: 10, Ct);
 
         Assert.Empty(page.Items);
         Assert.Equal(1, page.TotalCount);

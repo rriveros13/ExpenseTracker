@@ -28,9 +28,11 @@ public class ExpenseServiceTests
     private static ExpenseRequest ValidRequest(string description = "Groceries", decimal amount = 25.50m) =>
         new(InMemoryCategoryRepository.Food.Id, description, amount, Today.AddDays(-1));
 
-    private Expense SeedExpense(Guid ownerId, DateOnly date, string description = "Seeded")
+    private Expense SeedExpense(
+        Guid ownerId, DateOnly date, string description = "Seeded", Guid? categoryId = null, decimal amount = 10m)
     {
-        var expense = Expense.Create(ownerId, InMemoryCategoryRepository.Food.Id, description, 10m, date, Now).Value;
+        var expense = Expense.Create(
+            ownerId, categoryId ?? InMemoryCategoryRepository.Food.Id, description, amount, date, Now).Value;
         _expenses.Add(expense);
         return expense;
     }
@@ -119,7 +121,7 @@ public class ExpenseServiceTests
         SeedExpense(_otherUserId, Today, "Not mine");
         SeedExpense(_ownerId, Today.AddDays(-1), "Newer");
 
-        var result = await _service.ListAsync(_ownerId, 1, 10, Ct);
+        var result = await _service.ListAsync(_ownerId, new ExpenseListQuery(), Ct);
 
         Assert.Equal(["Newer", "Older"], result.Value.Items.Select(item => item.Description));
         Assert.Equal(2, result.Value.TotalCount);
@@ -133,7 +135,7 @@ public class ExpenseServiceTests
             SeedExpense(_ownerId, Today.AddDays(-day), $"Expense {day}");
         }
 
-        var result = await _service.ListAsync(_ownerId, page: 2, pageSize: 2, Ct);
+        var result = await _service.ListAsync(_ownerId, new ExpenseListQuery(Page: 2, PageSize: 2), Ct);
 
         Assert.Equal(["Expense 3", "Expense 4"], result.Value.Items.Select(item => item.Description));
         Assert.Equal(2, result.Value.Page);
@@ -148,11 +150,97 @@ public class ExpenseServiceTests
     [InlineData(1, Paging.MaxPageSize + 1, "pageSize")]
     public async Task ListAsync_WithInvalidPaging_ReturnsValidationError(int page, int pageSize, string field)
     {
-        var result = await _service.ListAsync(_ownerId, page, pageSize, Ct);
+        var result = await _service.ListAsync(_ownerId, new ExpenseListQuery(Page: page, PageSize: pageSize), Ct);
 
         var error = Assert.Single(result.Errors);
         Assert.Equal(ErrorType.Validation, error.Type);
         Assert.Equal(field, error.Field);
+    }
+
+    [Fact]
+    public async Task ListAsync_WithMonth_ReturnsOnlyThatMonthIncludingItsFirstAndLastDay()
+    {
+        SeedExpense(_ownerId, new DateOnly(2026, 9, 30), "Last day of September");
+        SeedExpense(_ownerId, new DateOnly(2026, 10, 1), "First day of October");
+        SeedExpense(_ownerId, new DateOnly(2026, 10, 31), "Last day of October");
+        SeedExpense(_ownerId, new DateOnly(2026, 11, 1), "First day of November");
+
+        var result = await _service.ListAsync(_ownerId, new ExpenseListQuery(Month: "2026-10"), Ct);
+
+        Assert.Equal(
+            ["Last day of October", "First day of October"],
+            result.Value.Items.Select(item => item.Description));
+    }
+
+    [Fact]
+    public async Task ListAsync_WithInvalidMonth_ReturnsMonthError()
+    {
+        var result = await _service.ListAsync(_ownerId, new ExpenseListQuery(Month: "2026-13"), Ct);
+
+        Assert.Equal(MonthPeriod.InvalidFormat, Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public async Task ListAsync_WithInvalidMonthAndPage_ReturnsBothErrors()
+    {
+        var result = await _service.ListAsync(_ownerId, new ExpenseListQuery(Month: "October", Page: 0), Ct);
+
+        Assert.Equal(2, result.Errors.Count);
+        Assert.Contains(MonthPeriod.InvalidFormat, result.Errors);
+        Assert.Contains(Paging.PageInvalid, result.Errors);
+    }
+
+    [Fact]
+    public async Task GetSummaryAsync_WithMonth_ReturnsOverallAndPerCategoryTotals()
+    {
+        SeedExpense(_ownerId, new DateOnly(2026, 11, 3), amount: 10m);
+        SeedExpense(_ownerId, new DateOnly(2026, 11, 10), amount: 15m);
+        SeedExpense(_ownerId, new DateOnly(2026, 11, 5), categoryId: InMemoryCategoryRepository.Transport.Id, amount: 7m);
+        SeedExpense(_ownerId, new DateOnly(2026, 10, 20), amount: 100m);
+        SeedExpense(_otherUserId, new DateOnly(2026, 11, 4), amount: 50m);
+
+        var result = await _service.GetSummaryAsync(_ownerId, "2026-11", Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("2026-11", result.Value.Month);
+        Assert.Equal(32m, result.Value.Total);
+        Assert.Equal(3, result.Value.Count);
+        Assert.Equal(
+            [
+                new CategoryTotal(InMemoryCategoryRepository.Food.Id, "Food", 25m, 2),
+                new CategoryTotal(InMemoryCategoryRepository.Transport.Id, "Transport", 7m, 1),
+            ],
+            result.Value.ByCategory);
+    }
+
+    [Fact]
+    public async Task GetSummaryAsync_WithoutMonth_UsesTheCurrentUtcMonth()
+    {
+        SeedExpense(_ownerId, Today, amount: 12m);
+
+        var result = await _service.GetSummaryAsync(_ownerId, null, Ct);
+
+        Assert.Equal("2026-11", result.Value.Month);
+        Assert.Equal(12m, result.Value.Total);
+    }
+
+    [Fact]
+    public async Task GetSummaryAsync_ForMonthWithoutExpenses_ReturnsZeroTotals()
+    {
+        var result = await _service.GetSummaryAsync(_ownerId, "2026-01", Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(0m, result.Value.Total);
+        Assert.Equal(0, result.Value.Count);
+        Assert.Empty(result.Value.ByCategory);
+    }
+
+    [Fact]
+    public async Task GetSummaryAsync_WithInvalidMonth_ReturnsMonthError()
+    {
+        var result = await _service.GetSummaryAsync(_ownerId, "2026/11", Ct);
+
+        Assert.Equal(MonthPeriod.InvalidFormat, Assert.Single(result.Errors));
     }
 
     [Fact]

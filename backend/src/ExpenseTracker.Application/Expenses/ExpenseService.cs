@@ -46,15 +46,18 @@ public sealed class ExpenseService(IExpenseRepository expenses, ICategoryReposit
     }
 
     public async Task<Result<PagedList<ExpenseResponse>>> ListAsync(
-        Guid userId, int page, int pageSize, CancellationToken cancellationToken)
+        Guid userId, ExpenseListQuery query, CancellationToken cancellationToken)
     {
-        var pagingErrors = Paging.Validate(page, pageSize);
+        ArgumentNullException.ThrowIfNull(query);
+
+        var pagingErrors = Paging.Validate(query.Page, query.PageSize);
         if (pagingErrors.Length > 0)
         {
             return Result<PagedList<ExpenseResponse>>.Failure(pagingErrors);
         }
 
-        var found = await expenses.ListAsync(userId, page, pageSize, cancellationToken);
+        // Red phase: the month filter is not applied yet; implemented in the next commit.
+        var found = await expenses.ListAsync(userId, DateRange.All, query.Page, query.PageSize, cancellationToken);
         var categoryNames = await LoadCategoryNamesAsync(cancellationToken);
 
         return new PagedList<ExpenseResponse>(
@@ -98,6 +101,10 @@ public sealed class ExpenseService(IExpenseRepository expenses, ICategoryReposit
 
         return ToResponse(expense, categoryNames);
     }
+
+    // Red phase stub: implemented in the next commit.
+    public Task<Result<ExpenseSummaryResponse>> GetSummaryAsync(
+        Guid userId, string? month, CancellationToken cancellationToken) => throw new NotImplementedException();
 
     public async Task<Result> DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
         await expenses.DeleteAsync(id, userId, cancellationToken)

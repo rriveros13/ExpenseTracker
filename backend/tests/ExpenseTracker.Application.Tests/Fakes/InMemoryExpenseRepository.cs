@@ -1,5 +1,6 @@
 using ExpenseTracker.Application.Abstractions;
 using ExpenseTracker.Application.Common;
+using ExpenseTracker.Application.Expenses;
 using ExpenseTracker.Domain.Expenses;
 
 namespace ExpenseTracker.Application.Tests.Fakes;
@@ -28,10 +29,10 @@ internal sealed class InMemoryExpenseRepository : IExpenseRepository
         return Task.FromResult(found is null ? null : Copy(found));
     }
 
-    public Task<PagedList<Expense>> ListAsync(Guid ownerId, int page, int pageSize, CancellationToken cancellationToken)
+    public Task<PagedList<Expense>> ListAsync(
+        Guid ownerId, DateRange range, int page, int pageSize, CancellationToken cancellationToken)
     {
-        var owned = _expenses
-            .Where(expense => expense.UserId == ownerId)
+        var owned = OwnedWithin(ownerId, range)
             .OrderByDescending(expense => expense.ExpenseDate)
             .ThenByDescending(expense => expense.CreatedAt)
             .ThenByDescending(expense => expense.Id)
@@ -39,6 +40,20 @@ internal sealed class InMemoryExpenseRepository : IExpenseRepository
 
         var items = owned.Skip((page - 1) * pageSize).Take(pageSize).Select(Copy).ToList();
         return Task.FromResult(new PagedList<Expense>(items, page, pageSize, owned.Count));
+    }
+
+    public Task<IReadOnlyList<CategoryTotal>> SummarizeAsync(Guid ownerId, DateRange range, CancellationToken cancellationToken)
+    {
+        var names = InMemoryCategoryRepository.All.ToDictionary(category => category.Id, category => category.Name);
+
+        IReadOnlyList<CategoryTotal> totals = OwnedWithin(ownerId, range)
+            .GroupBy(expense => expense.CategoryId)
+            .Select(group => new CategoryTotal(group.Key, names[group.Key], group.Sum(expense => expense.Amount), group.Count()))
+            .OrderByDescending(total => total.Total)
+            .ThenBy(total => total.CategoryName)
+            .ToList();
+
+        return Task.FromResult(totals);
     }
 
     public Task<bool> UpdateAsync(Expense expense, CancellationToken cancellationToken)
@@ -55,6 +70,12 @@ internal sealed class InMemoryExpenseRepository : IExpenseRepository
 
     public Task<bool> DeleteAsync(Guid id, Guid ownerId, CancellationToken cancellationToken) =>
         Task.FromResult(_expenses.RemoveAll(expense => expense.Id == id && expense.UserId == ownerId) == 1);
+
+    private IEnumerable<Expense> OwnedWithin(Guid ownerId, DateRange range) =>
+        _expenses.Where(expense =>
+            expense.UserId == ownerId
+            && expense.ExpenseDate >= range.From
+            && expense.ExpenseDate < range.ToExclusive);
 
     private static Expense Copy(Expense expense) =>
         Expense.Restore(

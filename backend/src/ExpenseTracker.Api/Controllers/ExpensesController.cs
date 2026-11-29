@@ -18,7 +18,8 @@ public sealed class ExpensesController(ExpenseService expenses) : ApiController
         [FromQuery] int pageSize = Paging.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        var result = await expenses.ListAsync(User.GetUserId(), page, pageSize, cancellationToken);
+        var result = await expenses.ListAsync(
+            User.GetUserId(), new ExpenseListQuery(Page: page, PageSize: pageSize), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Errors);
     }

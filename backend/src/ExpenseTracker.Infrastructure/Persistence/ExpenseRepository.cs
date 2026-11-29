@@ -1,5 +1,6 @@
 using ExpenseTracker.Application.Abstractions;
 using ExpenseTracker.Application.Common;
+using ExpenseTracker.Application.Expenses;
 using ExpenseTracker.Domain.Expenses;
 using Npgsql;
 
@@ -49,7 +50,9 @@ public sealed class ExpenseRepository(NpgsqlDataSource dataSource) : IExpenseRep
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
-    public async Task<PagedList<Expense>> ListAsync(Guid ownerId, int page, int pageSize, CancellationToken cancellationToken)
+    // Red phase: the date range is accepted but not applied yet; implemented in F3.2.
+    public async Task<PagedList<Expense>> ListAsync(
+        Guid ownerId, DateRange range, int page, int pageSize, CancellationToken cancellationToken)
     {
         // id is the final tie-breaker so the order (and therefore paging) is stable.
         const string pageSql = """
@@ -82,6 +85,10 @@ public sealed class ExpenseRepository(NpgsqlDataSource dataSource) : IExpenseRep
 
         return new PagedList<Expense>(items, page, pageSize, (int)totalCount);
     }
+
+    // Red phase stub: implemented in F3.2.
+    public Task<IReadOnlyList<CategoryTotal>> SummarizeAsync(
+        Guid ownerId, DateRange range, CancellationToken cancellationToken) => throw new NotImplementedException();
 
     public async Task<bool> UpdateAsync(Expense expense, CancellationToken cancellationToken)
     {

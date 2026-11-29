@@ -1,4 +1,5 @@
 using ExpenseTracker.Application.Common;
+using ExpenseTracker.Application.Expenses;
 using ExpenseTracker.Domain.Expenses;
 
 namespace ExpenseTracker.Application.Abstractions;
@@ -13,8 +14,12 @@ public interface IExpenseRepository
 
     Task<Expense?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken cancellationToken);
 
-    /// <summary>Owner's expenses, newest expense date first.</summary>
-    Task<PagedList<Expense>> ListAsync(Guid ownerId, int page, int pageSize, CancellationToken cancellationToken);
+    /// <summary>Owner's expenses whose date falls in <paramref name="range"/>, newest expense date first.</summary>
+    Task<PagedList<Expense>> ListAsync(
+        Guid ownerId, DateRange range, int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>Owner's totals per category for the expenses whose date falls in <paramref name="range"/>.</summary>
+    Task<IReadOnlyList<CategoryTotal>> SummarizeAsync(Guid ownerId, DateRange range, CancellationToken cancellationToken);
 
     /// <summary>Saves the changes. Returns <c>false</c> when no expense with that id belongs to its owner.</summary>
     Task<bool> UpdateAsync(Expense expense, CancellationToken cancellationToken);

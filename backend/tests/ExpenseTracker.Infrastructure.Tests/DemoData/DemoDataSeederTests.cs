@@ -1,3 +1,4 @@
+using ExpenseTracker.Application.Common;
 using ExpenseTracker.Infrastructure.DemoData;
 using ExpenseTracker.Infrastructure.Persistence;
 using ExpenseTracker.Infrastructure.Security;
@@ -59,7 +60,7 @@ public class DemoDataSeederTests(PostgresFixture database)
         foreach (var account in DemoAccounts.All)
         {
             var user = await new UserRepository(dataSource).GetByEmailAsync(account.Email, Ct);
-            var page = await new ExpenseRepository(dataSource).ListAsync(user!.Id, 1, 50, Ct);
+            var page = await new ExpenseRepository(dataSource).ListAsync(user!.Id, DateRange.All, 1, 50, Ct);
 
             Assert.Equal(account.Expenses.Count, page.TotalCount);
             Assert.All(page.Items, expense => Assert.InRange(expense.ExpenseDate, Today.AddDays(-60), Today));
