@@ -5,11 +5,21 @@ using Npgsql;
 namespace ExpenseTracker.Infrastructure.Persistence;
 
 /// <summary>PostgreSQL implementation of <see cref="ICategoryRepository"/>.</summary>
-// Red phase stub: implemented in the next commit.
-#pragma warning disable CS9113
 public sealed class CategoryRepository(NpgsqlDataSource dataSource) : ICategoryRepository
-#pragma warning restore CS9113
 {
-    public Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken)
+    {
+        const string sql = "SELECT id, name FROM categories ORDER BY name";
+
+        await using var command = dataSource.CreateCommand(sql);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        var categories = new List<Category>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            categories.Add(new Category(reader.GetGuid(0), reader.GetString(1)));
+        }
+
+        return categories;
+    }
 }
