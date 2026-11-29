@@ -34,4 +34,21 @@ internal static class ApiTestHelpers
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
     }
+
+    /// <summary>Sends a request as the user that owns <paramref name="token"/>, with an optional JSON body.</summary>
+    public static async Task<HttpResponseMessage> SendAsUserAsync(
+        this HttpClient client,
+        HttpMethod method,
+        string url,
+        string token,
+        CancellationToken cancellationToken,
+        object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, url)
+        {
+            Content = body is null ? null : JsonContent.Create(body),
+        };
+
+        return await client.SendAsync(request.WithBearer(token), cancellationToken);
+    }
 }

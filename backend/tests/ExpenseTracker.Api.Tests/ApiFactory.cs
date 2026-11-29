@@ -17,6 +17,7 @@ namespace ExpenseTracker.Api.Tests;
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly InMemoryUserRepository _users = new();
+    private readonly InMemoryExpenseRepository _expenses = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -31,6 +32,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IUserRepository>();
             services.AddSingleton<IUserRepository>(_users);
+            services.RemoveAll<IExpenseRepository>();
+            services.AddSingleton<IExpenseRepository>(_expenses);
+            services.RemoveAll<ICategoryRepository>();
+            services.AddSingleton<ICategoryRepository, InMemoryCategoryRepository>();
 
             // No database here, so skip the schema creation that runs on startup.
             var startupDatabaseWork = services

@@ -5,8 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Reuse the in-memory repository from the Application tests instead of duplicating it. -->
+    <!-- Reuse the in-memory repositories from the Application tests instead of duplicating them. -->
     <Compile Include="..\ExpenseTracker.Application.Tests\Fakes\InMemoryUserRepository.cs" Link="Fakes\InMemoryUserRepository.cs" />
+    <Compile Include="..\ExpenseTracker.Application.Tests\Fakes\InMemoryExpenseRepository.cs" Link="Fakes\InMemoryExpenseRepository.cs" />
+    <Compile Include="..\ExpenseTracker.Application.Tests\Fakes\InMemoryCategoryRepository.cs" Link="Fakes\InMemoryCategoryRepository.cs" />
   </ItemGroup>
 
   <ItemGroup>
