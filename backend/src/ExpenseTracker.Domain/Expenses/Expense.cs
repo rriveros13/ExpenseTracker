@@ -46,20 +46,119 @@ public sealed class Expense
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    // Red phase stub: implemented in the next commit.
+    /// <summary>Validates the input and creates an expense owned by <paramref name="userId"/>.</summary>
     public static Result<Expense> Create(
         Guid userId,
         Guid? categoryId,
         string? description,
         decimal? amount,
         DateOnly? expenseDate,
-        DateTimeOffset now) => throw new NotImplementedException();
+        DateTimeOffset now)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("An expense must have an owner.", nameof(userId));
+        }
 
-    // Red phase stub: implemented in the next commit.
+        var trimmedDescription = description?.Trim() ?? string.Empty;
+        var errors = Validate(categoryId, trimmedDescription, amount, expenseDate, now);
+
+        if (errors.Length > 0)
+        {
+            return Result<Expense>.Failure(errors);
+        }
+
+        return new Expense(
+            Guid.CreateVersion7(now),
+            userId,
+            categoryId!.Value,
+            trimmedDescription,
+            amount!.Value,
+            expenseDate!.Value,
+            createdAt: now,
+            updatedAt: now);
+    }
+
+    /// <summary>Replaces the editable fields. Nothing changes unless every rule passes.</summary>
     public Result Update(
         Guid? categoryId,
         string? description,
         decimal? amount,
         DateOnly? expenseDate,
-        DateTimeOffset now) => throw new NotImplementedException();
+        DateTimeOffset now)
+    {
+        var trimmedDescription = description?.Trim() ?? string.Empty;
+        var errors = Validate(categoryId, trimmedDescription, amount, expenseDate, now);
+
+        if (errors.Length > 0)
+        {
+            return Result.Failure(errors);
+        }
+
+        CategoryId = categoryId!.Value;
+        Description = trimmedDescription;
+        Amount = amount!.Value;
+        ExpenseDate = expenseDate!.Value;
+        UpdatedAt = now;
+
+        return Result.Success();
+    }
+
+    /// <summary>Rebuilds an expense that was already validated and stored. Used by persistence only.</summary>
+    public static Expense Restore(
+        Guid id,
+        Guid userId,
+        Guid categoryId,
+        string description,
+        decimal amount,
+        DateOnly expenseDate,
+        DateTimeOffset createdAt,
+        DateTimeOffset updatedAt) =>
+        new(id, userId, categoryId, description, amount, expenseDate, createdAt, updatedAt);
+
+    private static Error[] Validate(
+        Guid? categoryId,
+        string description,
+        decimal? amount,
+        DateOnly? expenseDate,
+        DateTimeOffset now) =>
+        new[]
+            {
+                ValidateCategory(categoryId),
+                ValidateDescription(description),
+                ValidateAmount(amount),
+                ValidateDate(expenseDate, now),
+            }
+            .OfType<Error>()
+            .ToArray();
+
+    private static Error? ValidateCategory(Guid? categoryId) =>
+        categoryId is null || categoryId == Guid.Empty ? ExpenseErrors.CategoryRequired : null;
+
+    private static Error? ValidateDescription(string description) => description.Length switch
+    {
+        0 => ExpenseErrors.DescriptionRequired,
+        > DescriptionMaxLength => ExpenseErrors.DescriptionTooLong,
+        _ => null,
+    };
+
+    private static Error? ValidateAmount(decimal? amount) => amount switch
+    {
+        null => ExpenseErrors.AmountRequired,
+        <= 0m => ExpenseErrors.AmountNotPositive,
+        > MaxAmount => ExpenseErrors.AmountTooLarge,
+
+        // Compare values, not scale: 10.500 equals 10.50 and is valid; 10.123 is not.
+        { } value when decimal.Round(value, 2) != value => ExpenseErrors.AmountTooManyDecimals,
+        _ => null,
+    };
+
+    // "Today" is the UTC date. Known limitation: in time zones ahead of UTC, a local "today" can be
+    // rejected for a few hours after local midnight.
+    private static Error? ValidateDate(DateOnly? expenseDate, DateTimeOffset now) => expenseDate switch
+    {
+        null => ExpenseErrors.DateRequired,
+        { } date when date > DateOnly.FromDateTime(now.UtcDateTime) => ExpenseErrors.DateInFuture,
+        _ => null,
+    };
 }
