@@ -15,23 +15,24 @@ export function problemOf(error: unknown): ProblemDetails | null {
   return body !== null && typeof body === 'object' ? (body as ProblemDetails) : null;
 }
 
+/** One user-facing sentence for an error that is not tied to a form (e.g. a failed delete). */
+export function describeError(error: unknown): string {
+  if (error instanceof HttpErrorResponse && error.status === 0) {
+    return OFFLINE_MESSAGE;
+  }
+
+  return problemOf(error)?.detail ?? GENERIC_MESSAGE;
+}
+
 /**
  * Shows the API's validation errors on the matching form controls (as a "server" error) and returns a
  * message for anything that cannot be placed on a field, or null when every error found its field.
  * The server remains the source of truth for business rules; client-side validators are only a convenience.
  */
 export function applyServerErrors(form: FormGroup, error: unknown): string | null {
-  if (error instanceof HttpErrorResponse && error.status === 0) {
-    return OFFLINE_MESSAGE;
-  }
-
   const problem = problemOf(error);
-  if (!problem) {
-    return GENERIC_MESSAGE;
-  }
-
-  if (!problem.errors) {
-    return problem.detail ?? GENERIC_MESSAGE;
+  if (!problem?.errors) {
+    return describeError(error);
   }
 
   const unplaced: string[] = [];

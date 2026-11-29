@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup } from '@angular/forms';
-import { applyServerErrors, problemOf } from './server-errors';
+import { applyServerErrors, describeError, problemOf } from './server-errors';
 
 describe('server errors', () => {
   const form = () =>
@@ -21,6 +21,19 @@ describe('server errors', () => {
 
     it('returns null for errors that are not HTTP errors', () => {
       expect(problemOf(new Error('boom'))).toBeNull();
+    });
+  });
+
+  describe('describeError', () => {
+    it('uses the detail the API sent', () => {
+      expect(describeError(httpError(404, { status: 404, detail: 'Expense was not found.' }))).toBe(
+        'Expense was not found.',
+      );
+    });
+
+    it('explains connection problems and falls back to a generic message', () => {
+      expect(describeError(httpError(0))).toBe('Could not reach the server. Please try again.');
+      expect(describeError(httpError(500))).toBe('Something went wrong. Please try again.');
     });
   });
 

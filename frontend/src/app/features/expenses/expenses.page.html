@@ -1,0 +1,96 @@
+<header class="page-header">
+  <h1>My expenses</h1>
+  <a mat-flat-button routerLink="/expenses/new">
+    <mat-icon>add</mat-icon>
+    New expense
+  </a>
+</header>
+
+@let current = state();
+
+@if (current.status === 'loading') {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading expenses" />
+} @else if (current.status === 'error') {
+  <div class="message" role="alert">
+    <p>{{ current.message }}</p>
+    <button mat-stroked-button type="button" (click)="reload()">Try again</button>
+  </div>
+} @else if (current.page.totalCount === 0) {
+  <div class="message">
+    <p>No expenses yet. Add the first one to start tracking where your money goes.</p>
+    <a mat-stroked-button routerLink="/expenses/new">Add an expense</a>
+  </div>
+} @else {
+  @if (isHandset()) {
+    <ul class="cards">
+      @for (expense of current.page.items; track expense.id) {
+        <li>
+          <mat-card appearance="outlined">
+            <mat-card-content class="card-content">
+              <div class="card-main">
+                <span class="description">{{ expense.description }}</span>
+                <span class="details">{{ expense.categoryName }} · {{ expense.expenseDate | date: 'mediumDate' }}</span>
+              </div>
+              <span class="amount">{{ expense.amount | number: '1.2-2' }}</span>
+            </mat-card-content>
+            <mat-card-actions align="end">
+              <a mat-button [routerLink]="['/expenses', expense.id, 'edit']">Edit</a>
+              <button mat-button type="button" (click)="confirmDelete(expense, current.page.items.length)">Delete</button>
+            </mat-card-actions>
+          </mat-card>
+        </li>
+      }
+    </ul>
+  } @else {
+    <table mat-table [dataSource]="current.page.items" class="expenses-table">
+      <ng-container matColumnDef="expenseDate">
+        <th mat-header-cell *matHeaderCellDef>Date</th>
+        <td mat-cell *matCellDef="let expense">{{ expense.expenseDate | date: 'mediumDate' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="description">
+        <th mat-header-cell *matHeaderCellDef>Description</th>
+        <td mat-cell *matCellDef="let expense">{{ expense.description }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="categoryName">
+        <th mat-header-cell *matHeaderCellDef>Category</th>
+        <td mat-cell *matCellDef="let expense">{{ expense.categoryName }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="amount">
+        <th mat-header-cell *matHeaderCellDef class="numeric">Amount</th>
+        <td mat-cell *matCellDef="let expense" class="numeric">{{ expense.amount | number: '1.2-2' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions"><span class="visually-hidden">Actions</span></th>
+        <td mat-cell *matCellDef="let expense" class="actions">
+          <a mat-icon-button [routerLink]="['/expenses', expense.id, 'edit']" [attr.aria-label]="'Edit ' + expense.description">
+            <mat-icon>edit</mat-icon>
+          </a>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'Delete ' + expense.description"
+            (click)="confirmDelete(expense, current.page.items.length)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+    </table>
+  }
+
+  <mat-paginator
+    [length]="current.page.totalCount"
+    [pageIndex]="current.page.page - 1"
+    [pageSize]="current.page.pageSize"
+    [pageSizeOptions]="pageSizeOptions"
+    (page)="changePage($event)"
+    aria-label="Choose a page of expenses"
+  />
+}
