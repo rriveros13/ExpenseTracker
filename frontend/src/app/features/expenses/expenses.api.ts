@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ExpenseRequest, ExpenseResponse, ExpenseSummary, PagedList } from '../../core/models/api.models';
 
@@ -9,35 +10,45 @@ export interface ExpenseListQuery {
   pageSize: number;
 }
 
-// Red phase stub: implemented in the next commit.
-const notImplemented = (): never => {
-  throw new Error('Not implemented');
-};
+const BASE_URL = '/api/expenses';
 
 /** HTTP access to the expenses endpoints. The auth interceptor adds the token. */
 @Injectable({ providedIn: 'root' })
 export class ExpensesApi {
-  list(_query: ExpenseListQuery): Observable<PagedList<ExpenseResponse>> {
-    return notImplemented();
+  private readonly http = inject(HttpClient);
+
+  list(query: ExpenseListQuery): Observable<PagedList<ExpenseResponse>> {
+    let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize);
+    if (query.month) {
+      params = params.set('month', query.month);
+    }
+
+    return this.http.get<PagedList<ExpenseResponse>>(BASE_URL, { params });
   }
 
-  get(_id: string): Observable<ExpenseResponse> {
-    return notImplemented();
+  get(id: string): Observable<ExpenseResponse> {
+    return this.http.get<ExpenseResponse>(urlFor(id));
   }
 
-  create(_request: ExpenseRequest): Observable<ExpenseResponse> {
-    return notImplemented();
+  create(request: ExpenseRequest): Observable<ExpenseResponse> {
+    return this.http.post<ExpenseResponse>(BASE_URL, request);
   }
 
-  update(_id: string, _request: ExpenseRequest): Observable<ExpenseResponse> {
-    return notImplemented();
+  update(id: string, request: ExpenseRequest): Observable<ExpenseResponse> {
+    return this.http.put<ExpenseResponse>(urlFor(id), request);
   }
 
-  delete(_id: string): Observable<void> {
-    return notImplemented();
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(urlFor(id));
   }
 
-  summary(_month?: string | null): Observable<ExpenseSummary> {
-    return notImplemented();
+  summary(month?: string | null): Observable<ExpenseSummary> {
+    const params = month ? new HttpParams().set('month', month) : undefined;
+    return this.http.get<ExpenseSummary>(`${BASE_URL}/summary`, { params });
   }
+}
+
+/** Ids are escaped so a value like "../users/me" can never change which endpoint is called. */
+function urlFor(id: string): string {
+  return `${BASE_URL}/${encodeURIComponent(id)}`;
 }

@@ -1,12 +1,14 @@
-import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { CategoryResponse } from '../../core/models/api.models';
 
 /** The category catalog (public endpoint). */
 @Injectable({ providedIn: 'root' })
 export class CategoriesApi {
-  // Red phase stub: implemented in the next commit.
+  private readonly http = inject(HttpClient);
+
   list(): Observable<CategoryResponse[]> {
-    throw new Error('Not implemented');
+    return this.http.get<CategoryResponse[]>('/api/categories');
   }
 }
