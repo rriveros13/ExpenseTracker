@@ -21,6 +21,25 @@ public sealed class PostgresFixture : IAsyncLifetime
         await new DatabaseInitializer(DataSource).InitializeAsync(CancellationToken.None);
     }
 
+    /// <summary>
+    /// Creates a brand-new database (with schema) in the same container, for tests that need an empty,
+    /// isolated database instead of the shared one. The caller disposes the returned data source.
+    /// </summary>
+    public async Task<NpgsqlDataSource> CreateIsolatedDatabaseAsync()
+    {
+        // Generated name (not user input), so composing it into the statement is safe.
+        var name = $"isolated_{Guid.NewGuid():N}";
+        await using (var command = DataSource.CreateCommand($"CREATE DATABASE {name}"))
+        {
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var connectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name };
+        var isolated = NpgsqlDataSource.Create(connectionString.ConnectionString);
+        await new DatabaseInitializer(isolated).InitializeAsync(CancellationToken.None);
+        return isolated;
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (DataSource is not null)
