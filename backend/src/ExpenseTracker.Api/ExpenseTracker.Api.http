@@ -1,10 +1,10 @@
 # Manual requests for Visual Studio / VS Code / Rider.
-# Start PostgreSQL (docker compose up -d db) and the API (http profile) first.
+# Start PostgreSQL (docker compose up -d db) and the API (http profile) first, then run the requests in order.
 
 @baseUrl = http://localhost:5080
 @email = demo.{{$randomInt 1000 9999}}@example.com
 
-### Create an account (public)
+### 1. Create an account (public)
 POST {{baseUrl}}/api/users
 Content-Type: application/json
 
@@ -14,7 +14,7 @@ Content-Type: application/json
   "password": "S3cure-pass"
 }
 
-### Log in (public) - the token is captured for the next request
+### 2. Log in (public) - the token is captured for the next requests
 # @name login
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
@@ -24,19 +24,62 @@ Content-Type: application/json
   "password": "S3cure-pass"
 }
 
-### Current user (requires the token)
+### 3. Current user (requires the token)
 GET {{baseUrl}}/api/users/me
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
-### Current user without a token -> 401
-GET {{baseUrl}}/api/users/me
+### 4. Category catalog (public)
+# @name categories
+GET {{baseUrl}}/api/categories
 
-### Invalid registration -> 400 with one error per field
-POST {{baseUrl}}/api/users
+### 5. Create an expense in the first category
+# @name createExpense
+POST {{baseUrl}}/api/expenses
+Authorization: Bearer {{login.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "email": "not-an-email",
-  "displayName": "",
-  "password": "short"
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "description": "Groceries",
+  "amount": 25.50,
+  "expenseDate": "{{$datetime 'yyyy-MM-dd'}}"
 }
+
+### 6. List my expenses (paged)
+GET {{baseUrl}}/api/expenses?page=1&pageSize=10
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 7. Get the created expense
+GET {{baseUrl}}/api/expenses/{{createExpense.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 8. Replace the created expense
+PUT {{baseUrl}}/api/expenses/{{createExpense.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "description": "Groceries and snacks",
+  "amount": 31.20,
+  "expenseDate": "{{$datetime 'yyyy-MM-dd'}}"
+}
+
+### 9. Delete the created expense -> 204
+DELETE {{baseUrl}}/api/expenses/{{createExpense.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 10. Invalid expense -> 400 with one error per field
+POST {{baseUrl}}/api/expenses
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "categoryId": null,
+  "description": "",
+  "amount": 0,
+  "expenseDate": "2999-01-01"
+}
+
+### 11. Expenses without a token -> 401
+GET {{baseUrl}}/api/expenses

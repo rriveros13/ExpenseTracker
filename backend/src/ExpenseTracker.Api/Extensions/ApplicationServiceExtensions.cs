@@ -1,4 +1,6 @@
 using ExpenseTracker.Application.Auth;
+using ExpenseTracker.Application.Categories;
+using ExpenseTracker.Application.Expenses;
 using ExpenseTracker.Application.Users;
 
 namespace ExpenseTracker.Api.Extensions;
@@ -10,6 +12,8 @@ internal static class ApplicationServiceExtensions
     {
         services.AddScoped<UserService>();
         services.AddScoped<AuthService>();
+        services.AddScoped<ExpenseService>();
+        services.AddScoped<CategoryService>();
 
         return services;
     }
