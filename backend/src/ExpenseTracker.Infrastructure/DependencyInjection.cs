@@ -1,5 +1,6 @@
 using System.Text;
 using ExpenseTracker.Application.Abstractions;
+using ExpenseTracker.Infrastructure.DemoData;
 using ExpenseTracker.Infrastructure.Persistence;
 using ExpenseTracker.Infrastructure.Security;
 using Microsoft.Extensions.Configuration;
@@ -41,7 +42,15 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<ITokenGenerator, JwtTokenGenerator>();
 
+        services.AddOptions<DemoDataOptions>()
+            .Bind(configuration.GetSection(DemoDataOptions.SectionName))
+            .Validate(
+                options => !options.Enabled || !string.IsNullOrEmpty(options.Password),
+                "DemoData:Password is required when DemoData:Enabled is true.")
+            .ValidateOnStart();
+
         services.AddSingleton<DatabaseInitializer>();
+        services.AddScoped<DemoDataSeeder>();
         services.AddHostedService<DatabaseInitializationService>();
 
         return services;
