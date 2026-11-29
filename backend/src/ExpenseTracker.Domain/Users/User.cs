@@ -1,8 +1,9 @@
+using System.Text.RegularExpressions;
 using ExpenseTracker.Domain.Common;
 
 namespace ExpenseTracker.Domain.Users;
 
-public sealed class User
+public sealed partial class User
 {
     public const int EmailMaxLength = 254;
     public const int DisplayNameMaxLength = 100;
@@ -28,10 +29,86 @@ public sealed class User
 
     public DateTimeOffset CreatedAt { get; }
 
+    /// <summary>
+    /// Validates the registration data and creates a user. The password is hashed only when every rule passes,
+    /// so a <see cref="User"/> never holds a plain-text password.
+    /// </summary>
     public static Result<User> Create(
         string? email,
         string? displayName,
         string? password,
         Func<string, string> hashPassword,
-        DateTimeOffset createdAt) => throw new NotImplementedException();
+        DateTimeOffset createdAt)
+    {
+        ArgumentNullException.ThrowIfNull(hashPassword);
+
+        var normalizedEmail = email?.Trim().ToLowerInvariant() ?? string.Empty;
+        var trimmedDisplayName = displayName?.Trim() ?? string.Empty;
+
+        var errors = new[]
+            {
+                ValidateEmail(normalizedEmail),
+                ValidateDisplayName(trimmedDisplayName),
+                ValidatePassword(password),
+            }
+            .OfType<Error>()
+            .ToArray();
+
+        if (errors.Length > 0)
+        {
+            return Result<User>.Failure(errors);
+        }
+
+        return new User(
+            Guid.CreateVersion7(createdAt),
+            normalizedEmail,
+            trimmedDisplayName,
+            hashPassword(password!),
+            createdAt);
+    }
+
+    private static Error? ValidateEmail(string email)
+    {
+        if (email.Length == 0)
+        {
+            return UserErrors.EmailRequired;
+        }
+
+        // Length is checked before the pattern so the regex only ever runs on short inputs.
+        if (email.Length > EmailMaxLength)
+        {
+            return UserErrors.EmailTooLong;
+        }
+
+        return EmailPattern().IsMatch(email) ? null : UserErrors.EmailInvalid;
+    }
+
+    private static Error? ValidateDisplayName(string displayName)
+    {
+        if (displayName.Length == 0)
+        {
+            return UserErrors.DisplayNameRequired;
+        }
+
+        return displayName.Length > DisplayNameMaxLength ? UserErrors.DisplayNameTooLong : null;
+    }
+
+    private static Error? ValidatePassword(string? password)
+    {
+        if (string.IsNullOrEmpty(password))
+        {
+            return UserErrors.PasswordRequired;
+        }
+
+        if (password.Length < PasswordMinLength)
+        {
+            return UserErrors.PasswordTooShort;
+        }
+
+        return password.Length > PasswordMaxLength ? UserErrors.PasswordTooLong : null;
+    }
+
+    // Pragmatic format check: something@something.something, no spaces, a single '@'.
+    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    private static partial Regex EmailPattern();
 }
