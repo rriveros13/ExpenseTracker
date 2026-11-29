@@ -1,0 +1,42 @@
+# Manual requests for Visual Studio / VS Code / Rider.
+# Start PostgreSQL (docker compose up -d db) and the API (http profile) first.
+
+@baseUrl = http://localhost:5080
+@email = demo.{{$randomInt 1000 9999}}@example.com
+
+### Create an account (public)
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "displayName": "Demo User",
+  "password": "S3cure-pass"
+}
+
+### Log in (public) - the token is captured for the next request
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "S3cure-pass"
+}
+
+### Current user (requires the token)
+GET {{baseUrl}}/api/users/me
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Current user without a token -> 401
+GET {{baseUrl}}/api/users/me
+
+### Invalid registration -> 400 with one error per field
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "displayName": "",
+  "password": "short"
+}
