@@ -216,6 +216,10 @@ I added unit tests for U+0000, BEL and a newline in the title, and for U+0000 an
 test checks that line breaks and tabs **are** still accepted in the description, which guards against
 over-correcting.
 
+The lesson went back to my own project: a second review of Expense Tracker, done after this document was written,
+found the same gap in names, emails, descriptions and the login. I confirmed the 500 against the running app and
+fixed it test first (`75fe70a` → `dcdf94b`).
+
 ### Finding 2: a deleted user's token caused a 500
 
 A token is still valid after its user is deleted. Creating a task with it violates the `owner_id` foreign key, and

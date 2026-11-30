@@ -6,7 +6,7 @@ with a monthly summary per category. Nobody else can see your expenses.
 - **Backend:** ASP.NET Core Web API on .NET 10, Clean Architecture, PostgreSQL 18 with plain parameterized SQL
   (Npgsql; no Entity Framework, Dapper or Mediator), JWT authentication.
 - **Frontend:** Angular 22 (standalone, signals, zoneless) with Angular Material, responsive from 360 px.
-- **Tests:** 203 backend tests (xUnit v3, Testcontainers PostgreSQL, WebApplicationFactory) and 95 frontend tests (Vitest).
+- **Tests:** 218 backend tests (xUnit v3, Testcontainers PostgreSQL, WebApplicationFactory) and 95 frontend tests (Vitest).
 
 The reasoning behind the design, the user story and the trade-offs are in **[PRESENTATION.md](PRESENTATION.md)**.
 The Generative AI exercise is answered in **[GENAI.md](GENAI.md)**.
@@ -148,8 +148,8 @@ policy). Another user's expense always answers **404**, so its existence is neve
 |------|----------------------|
 | Email valid, unique (case-insensitive), stored lower-case | Domain + unique constraint |
 | Password 8–128 characters (length over complexity, NIST SP 800-63B) | Domain |
-| Display name 1–100 characters | Domain |
-| Description 1–200 characters, trimmed | Domain |
+| Display name 1–100 characters, no control characters | Domain |
+| Description 1–200 characters, trimmed, no control characters (PostgreSQL cannot store U+0000) | Domain |
 | Amount > 0, at most 2 decimals, fits `numeric(12,2)` | Domain + `CHECK` constraint |
 | Expense date required and not in the future: not later than the current date in UTC+14, the most advanced time zone, so every user's local "today" is valid | Domain |
 | Category must exist in the catalog | Application + foreign key |
@@ -161,9 +161,11 @@ policy). Another user's expense always answers **404**, so its existence is neve
 - Passwords are hashed with ASP.NET Core Identity's PBKDF2 `PasswordHasher` (only the hasher; no Identity stores, no EF).
 - Login returns the same error for an unknown email and a wrong password, and hashes even when the email is unknown so
   response times do not reveal which emails exist.
-- Login and registration are rate limited per client IP (10 attempts per minute by default, configurable under
-  `RateLimiting:Auth`); extra attempts get `429` with `Retry-After`. Behind nginx the client IP comes from
-  `X-Forwarded-For` (only the last hop is trusted).
+- Login and registration share one rate limit per client IP (10 attempts per minute by default, configurable under
+  `RateLimiting:Auth`); extra attempts get `429` with `Retry-After`. Behind nginx the client IP is the last
+  `X-Forwarded-For` entry, which nginx appends. The API accepts that header from any peer, which is safe in Docker
+  Compose because only nginx can reach the API (it publishes no port). A deployment where the API is directly
+  reachable must list its proxies (`KnownProxies` / `KnownIPNetworks` in `ForwardedHeadersExtensions`).
 - All SQL is parameterized. Registration relies on the unique constraint (`ON CONFLICT DO NOTHING`), so concurrent
   sign-ups with the same email cannot both succeed.
 - JWT: HMAC-SHA256, 60-minute lifetime, issuer/audience/lifetime validated; invalid JWT settings stop the API at startup.

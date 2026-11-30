@@ -40,6 +40,7 @@ Each criterion is checked by at least one automated test:
 | **Given** I am not logged in, **when** I call `/api/expenses`, **then** I get 401 | `List_WithoutToken_Returns401` |
 | **Given** the expense I want to edit fails to load, **then** the form stays hidden and I can retry | `expense-form.page.spec.ts` |
 | **Given** too many login attempts from one IP within a minute, **then** I get 429 with `Retry-After` | `Login_AfterTooManyAttempts_Returns429WithRetryAfterAndErrorCode` |
+| **Given** a name, email or description with a control character (U+0000 included), **then** that field gets a validation error, never a 500 | `Create_WithControlCharacterInDisplayName_ReturnsDisplayNameInvalid`, `Create_WithControlCharacterInDescription_ReturnsDescriptionInvalid`, `RegisteringWithANullCharacterIsAValidationErrorNotAServerError` (real PostgreSQL) |
 
 ---
 
@@ -56,7 +57,7 @@ Each criterion is checked by at least one automated test:
 | A second API: create a user, log in, endpoints with and without authorization | `POST /api/users` and `POST /api/auth/login`. `GET /api/users/me` needs a token; `GET /api/categories` is public |
 | Data layer with the CRUD operations | Repositories in `ExpenseTracker.Infrastructure` |
 | Business layer with every rule and validation, independent of the data layer and the API | `ExpenseTracker.Domain` and `ExpenseTracker.Application`, which reference no NuGet packages |
-| Tests for the data, business and API layers | One test project per layer: 203 backend tests, plus 95 frontend tests |
+| Tests for the data, business and API layers | One test project per layer: 218 backend tests, plus 95 frontend tests |
 | Frontend with a framework, responsive, with the CRUD and a clean structure | Angular 22 and Angular Material, usable from 360 px ([section 6](#6-frontend-angular-22)) |
 | README with setup instructions; sample data and demo credentials | [README](README.md). Demo data is seeded on startup |
 | No warnings in the browser console | Checked before submission |
@@ -114,7 +115,7 @@ Simplifications I chose on purpose, because each extra layer of indirection has 
 | Money as `numeric(12,2)` ↔ `decimal`, at most 2 decimals | Exact arithmetic: 0.10 + 0.20 is exactly 0.30 | — |
 | "No future dates" is judged against the date in UTC+14, the most advanced time zone | No user, in any time zone, gets their local "today" rejected. The alternative, trusting a time zone sent by the client, is easy to fake | Users behind UTC+14 can enter a date up to one day ahead of their local date (two in UTC−12) |
 | Month filters use a half-open range (`>= first day AND < first day of next month`) | The last day of the month is always included, and the query can use the `(user_id, expense_date)` index | — |
-| The page and its total are read in one `REPEATABLE READ` transaction | Both statements see the same snapshot, so "4 expenses" never appears next to 3 rows. A concurrency test proves it | It is a read-only transaction, so it can never fail with a serialization error |
+| The page and its total are read in one `REPEATABLE READ` transaction | Both statements see the same snapshot, so "4 expenses" never appears next to 3 rows. A concurrency test proves it | The transaction only runs reads (it does not declare `READ ONLY`), so it can never fail with a serialization error |
 | Application request and response records double as the API contract | Fewer mapping layers | A change in Application reaches the HTTP contract. I would split them for a public or versioned API |
 | `User.Create` receives the hash function | The Domain validates the plain password (8 to 128 characters) before it is hashed, without depending on the hasher, and the entity only ever holds the hash | An unusual signature. Alternatives: a `Password` value object, or validating in the Application layer |
 
@@ -125,7 +126,7 @@ Simplifications I chose on purpose, because each extra layer of indirection has 
 | Fallback authorization policy | Secure by default: a new endpoint needs an explicit `[AllowAnonymous]` to be public | — |
 | Login returns one generic error and hashes a dummy password when the email is unknown | Neither the message nor the response time reveals whether an email exists | — |
 | Registration answers **409** when the email is taken | Clear feedback for the person signing up | It reveals that the email exists. Rate limiting slows down enumeration; the full fix is an email-verification flow that always answers the same way |
-| Login and registration are rate limited per IP (10 per minute) with the built-in limiter. Behind nginx, only the last hop of `X-Forwarded-For` is trusted | Every attempt computes a PBKDF2 hash, which is expensive, and passwords cannot be guessed at full speed | The limiter is in-memory, which is fine for one instance. Several instances need a shared store or a gateway |
+| Login and registration share one rate limit per client IP (10 per minute) with the built-in limiter. Behind nginx, the client IP is the last `X-Forwarded-For` entry, which nginx appends | Every attempt computes a PBKDF2 hash, which is expensive, and passwords cannot be guessed at full speed | The limiter is in-memory, which is fine for one instance; several instances need a shared store or a gateway. The API accepts `X-Forwarded-For` from any peer: safe in Docker Compose, where only nginx can reach the API, but a deployment where the API is directly reachable must list its known proxies |
 | The JWT lives in `sessionStorage` and lasts 60 minutes; logout is local | Simple and same-origin. The token is never sent to other hosts | JavaScript can read it (XSS risk), and a token taken before logout stays valid until it expires. Alternatives: an httpOnly cookie with CSRF protection, or short-lived tokens with refresh and server-side revocation |
 
 ### Known gaps, left out on purpose
@@ -142,10 +143,10 @@ Simplifications I chose on purpose, because each extra layer of indirection has 
 
 | Project | Tests | Covers | How |
 |---------|-------|--------|-----|
-| `Domain.Tests` | 60 | `Result`, `User` and `Expense` rules | Pure unit tests. The current time is a parameter |
+| `Domain.Tests` | 69 | `Result`, `User` and `Expense` rules | Pure unit tests. The current time is a parameter |
 | `Application.Tests` | 60 | Use cases: ownership, category checks, paging, month parsing, login | In-memory fakes for the ports, `FakeTimeProvider` |
 | `Infrastructure.Tests` | 40 | SQL, constraints, schema, demo seed, hashing, JWT and snapshot consistency | Real PostgreSQL 18 with Testcontainers |
-| `Api.Tests` | 43 | HTTP contract: status codes, problem details, authentication and rate limiting, plus 3 full-stack journeys | `WebApplicationFactory` with the in-memory repositories. The full-stack tests use the production composition and a real PostgreSQL |
+| `Api.Tests` | 49 | HTTP contract: status codes, problem details, authentication and rate limiting, plus 7 full-stack tests | `WebApplicationFactory` with the in-memory repositories. The full-stack tests use the production composition and a real PostgreSQL |
 | Frontend (Vitest) | 95 | Auth service, interceptor, guards, API services, pages and helpers | Angular `TestBed`, `HttpTestingController` |
 
 ### TDD in the git history
@@ -212,7 +213,8 @@ What the history does **not** show cleanly. I chose to leave it as it is rather 
 
 A review of the finished repository raised about a dozen points. Seven were real issues, and I fixed them test first
 wherever a test could catch the problem. The rest were trade-offs, documented in [section 4](#4-decisions-and-trade-offs),
-or minor details.
+or minor details. A second review of those fixes found one more (row 8): the same bug I had documented in the
+generated task API in [GENAI.md](GENAI.md) also existed here.
 
 | # | Issue | Fix | Commits |
 |---|-------|-----|---------|
@@ -223,6 +225,7 @@ or minor details.
 | 5 | Login and registration had no attempt limit | Rate limiting per IP, 429 with `Retry-After` | `770886f` → `2b49b8c` |
 | 6 | No test went through the production composition and a real database | Three full-stack tests with Testcontainers | `a77842a` |
 | 7 | The page and its total came from two separate snapshots | One `REPEATABLE READ` transaction, proven by a concurrency test | `77e71db` → `3df9bb2` |
+| 8 | A U+0000 character in a name, an email or a description reached PostgreSQL, which cannot store it, and the request ended in a 500, even on the public login | The Domain rejects control characters; the login answers such an email as invalid credentials without querying | `75fe70a` → `dcdf94b` |
 
 ---
 

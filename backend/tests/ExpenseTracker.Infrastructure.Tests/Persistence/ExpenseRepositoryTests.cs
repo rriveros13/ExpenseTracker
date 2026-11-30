@@ -136,13 +136,19 @@ public class ExpenseRepositoryTests(PostgresFixture database)
         }, Ct);
 
         var snapshots = new List<PagedList<Expense>>();
-        for (var read = 0; read < 200; read++)
+        try
         {
-            snapshots.Add(await _repository.ListAsync(ownerId, DateRange.All, page: 1, pageSize: 10, Ct));
+            for (var read = 0; read < 200; read++)
+            {
+                snapshots.Add(await _repository.ListAsync(ownerId, DateRange.All, page: 1, pageSize: 10, Ct));
+            }
         }
-
-        await stopWriting.CancelAsync();
-        await writer;
+        finally
+        {
+            // Stop the writer even if a read fails, so no background task outlives the test.
+            await stopWriting.CancelAsync();
+            await writer;
+        }
 
         // Never more than 4 rows with a page size of 10, so a consistent page holds exactly TotalCount items.
         Assert.True(writes > 0, "The concurrent writer never ran, so the test proved nothing.");

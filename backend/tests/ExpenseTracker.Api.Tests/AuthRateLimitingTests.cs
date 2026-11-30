@@ -53,6 +53,43 @@ public class AuthRateLimitingTests
     }
 
     [Fact]
+    public async Task LoginAndRegistration_ShareOneBudgetPerClient()
+    {
+        await using var factory = new StrictLimitApiFactory();
+        var client = factory.CreateClient();
+
+        await client.LoginAsync("someone@example.com", "wrong-password", Ct);
+        await client.RegisterAsync(ApiTestHelpers.UniqueEmail(), Ct);
+        await client.LoginAsync("someone@example.com", "wrong-password", Ct);
+
+        var rejected = await client.RegisterAsync(ApiTestHelpers.UniqueEmail(), Ct);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+    }
+
+    [Fact]
+    public async Task EachClientAddress_HasItsOwnBudget()
+    {
+        // Behind nginx the client address is the last X-Forwarded-For entry (see ForwardedHeadersExtensions).
+        await using var factory = new StrictLimitApiFactory();
+        var first = factory.CreateClient();
+        first.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.10");
+        var second = factory.CreateClient();
+        second.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.20");
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            await first.LoginAsync("someone@example.com", "wrong-password", Ct);
+        }
+
+        var firstRejected = await first.LoginAsync("someone@example.com", "wrong-password", Ct);
+        var secondAllowed = await second.LoginAsync("someone@example.com", "wrong-password", Ct);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, firstRejected.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, secondAllowed.StatusCode);
+    }
+
+    [Fact]
     public async Task OtherEndpoints_AreNotLimitedByTheAuthPolicy()
     {
         await using var factory = new StrictLimitApiFactory();
