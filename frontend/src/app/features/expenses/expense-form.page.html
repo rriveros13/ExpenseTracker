@@ -9,6 +9,15 @@
     } @else if (notFound()) {
       <p class="form-error" role="alert">This expense does not exist or was deleted.</p>
       <a mat-stroked-button routerLink="/expenses">Back to my expenses</a>
+    } @else if (loadError(); as message) {
+      <!-- No form here: saving without the loaded values would overwrite an expense the user never saw. -->
+      <div class="load-error" role="alert">
+        <p class="form-error">{{ message }}</p>
+        <div class="actions">
+          <a mat-button routerLink="/expenses">Back to my expenses</a>
+          <button mat-stroked-button type="button" (click)="load()">Try again</button>
+        </div>
+      </div>
     } @else {
       @if (errorMessage(); as message) {
         <p class="form-error" role="alert">{{ message }}</p>

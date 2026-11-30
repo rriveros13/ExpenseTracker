@@ -78,17 +78,27 @@ export class ExpenseFormPage implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly notFound = signal(false);
+  /** Set when loading the expense to edit fails: the form stays hidden so it can't overwrite data the user never saw. */
+  protected readonly loadError = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly validationMessage = validationMessage;
 
   ngOnInit(): void {
+    if (this.id()) {
+      this.load();
+    }
+  }
+
+  /** Loads the expense being edited. Also used by the "Try again" button. */
+  protected load(): void {
     const id = this.id();
     if (!id) {
       return;
     }
 
     this.loading.set(true);
+    this.loadError.set(null);
     this.expensesApi.get(id).subscribe({
       next: (expense) => {
         this.form.setValue({
@@ -104,7 +114,7 @@ export class ExpenseFormPage implements OnInit {
         if (error instanceof HttpErrorResponse && error.status === 404) {
           this.notFound.set(true);
         } else {
-          this.errorMessage.set(describeError(error));
+          this.loadError.set(describeError(error));
         }
       },
     });
