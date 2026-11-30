@@ -150,7 +150,7 @@ policy). Another user's expense always answers **404**, so its existence is neve
 | Display name 1–100 characters | Domain |
 | Description 1–200 characters, trimmed | Domain |
 | Amount > 0, at most 2 decimals, fits `numeric(12,2)` | Domain + `CHECK` constraint |
-| Expense date required and not in the future (UTC) | Domain |
+| Expense date required and not in the future: not later than the current date in UTC+14, the most advanced time zone, so every user's local "today" is valid | Domain |
 | Category must exist in the catalog | Application + foreign key |
 | Only the owner can read, change or delete an expense | Application + every SQL statement filters by `user_id` |
 | Month filter is `yyyy-MM`; page size 1–50 | Application |
@@ -171,8 +171,7 @@ policy). Another user's expense always answers **404**, so its existence is neve
 
 ## Known limitations and next steps
 
-- **"Today" is the UTC date** for the "not in the future" rule. In time zones ahead of UTC, a local "today" can be
-  rejected for a few hours after midnight. A fix would send the user's time zone or validate against it.
+- Month filters accept 1900-01 to 2999-12 (the same range in the API and the frontend).
 - The schema is created by one idempotent script on startup. Real schema evolution needs versioned migrations
   (DbUp, Flyway) and should not run from several instances at once.
 - Demo accounts and their expenses are not written in one transaction; an interrupted seed can leave partial demo data.

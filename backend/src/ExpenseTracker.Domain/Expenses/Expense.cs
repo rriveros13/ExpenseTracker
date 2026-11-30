@@ -153,12 +153,18 @@ public sealed class Expense
         _ => null,
     };
 
-    // "Today" is the UTC date. Known limitation: in time zones ahead of UTC, a local "today" can be
-    // rejected for a few hours after local midnight.
+    // An expense date is "in the future" only when that day has not started anywhere on Earth yet.
+    // UTC+14 (Line Islands, Kiribati) is the most advanced time zone, so its current date is the latest valid one:
+    // every user's local "today" is accepted, whatever their time zone, and no truly future date is.
+    private static readonly TimeSpan MostAdvancedUtcOffset = TimeSpan.FromHours(14);
+
     private static Error? ValidateDate(DateOnly? expenseDate, DateTimeOffset now) => expenseDate switch
     {
         null => ExpenseErrors.DateRequired,
-        { } date when date > DateOnly.FromDateTime(now.UtcDateTime) => ExpenseErrors.DateInFuture,
+        { } date when date > LatestCurrentDate(now) => ExpenseErrors.DateInFuture,
         _ => null,
     };
+
+    private static DateOnly LatestCurrentDate(DateTimeOffset now) =>
+        DateOnly.FromDateTime(now.ToOffset(MostAdvancedUtcOffset).DateTime);
 }
