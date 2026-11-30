@@ -7,7 +7,7 @@
 </header>
 
 <nav class="month-nav" aria-label="Choose a month">
-  <button mat-icon-button type="button" (click)="showMonth(-1)" aria-label="Previous month">
+  <button mat-icon-button type="button" (click)="showMonth(-1)" [disabled]="isEarliestMonth()" aria-label="Previous month">
     <mat-icon>chevron_left</mat-icon>
   </button>
   <h2 class="month-label" aria-live="polite">{{ selectedMonthLabel() }}</h2>

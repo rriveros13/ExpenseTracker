@@ -17,7 +17,7 @@ import { describeError } from '../../shared/forms/server-errors';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { ExpenseSummaryCard } from './expense-summary';
 import { ExpensesApi } from './expenses.api';
-import { addMonths, currentMonth, isMonth, monthLabel } from './month';
+import { addMonths, currentMonth, EARLIEST_MONTH, isMonth, monthLabel } from './month';
 
 type LoadState<T> = { status: 'loading' } | { status: 'loaded'; value: T } | { status: 'error'; message: string };
 
@@ -68,6 +68,7 @@ export class ExpensesPage {
   });
   protected readonly selectedMonthLabel = computed(() => monthLabel(this.selectedMonth()));
   protected readonly isLatestMonth = computed(() => this.selectedMonth() >= currentMonth());
+  protected readonly isEarliestMonth = computed(() => this.selectedMonth() <= EARLIEST_MONTH);
 
   /** Goes back to page 1 whenever the month changes, and can still be set by the paginator. */
   protected readonly page = linkedSignal({ source: this.selectedMonth, computation: () => 1 });

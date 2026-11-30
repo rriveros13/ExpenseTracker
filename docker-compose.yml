@@ -1,7 +1,9 @@
 name: expense-tracker
 
-# One command runs the whole app: docker compose up --build  ->  http://localhost:8080
+# Local demo profile. One command runs the whole app: docker compose up --build  ->  http://localhost:8080
 # Every credential below is a local demo value, documented in the README. Never reuse them for real data.
+# Ports are bound to 127.0.0.1 only, so other machines on the network cannot reach the demo.
+# A shared or production deployment needs its own setup: secrets from a secret store, TLS, demo data disabled.
 
 services:
   db:
@@ -11,8 +13,8 @@ services:
       POSTGRES_USER: expense_tracker
       POSTGRES_PASSWORD: expense_tracker_dev
     ports:
-      # Exposed so the API can also run from the IDE (dotnet run / F5) against this database.
-      - "5432:5432"
+      # Exposed (on this machine only) so the API can also run from the IDE (dotnet run / F5) against this database.
+      - "127.0.0.1:5432:5432"
     volumes:
       # PostgreSQL 18 images store data under /var/lib/postgresql/<version>.
       - db-data:/var/lib/postgresql
@@ -39,7 +41,7 @@ services:
   web:
     build: ./frontend
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       - api
 
