@@ -160,6 +160,9 @@ policy). Another user's expense always answers **404**, so its existence is neve
 - Passwords are hashed with ASP.NET Core Identity's PBKDF2 `PasswordHasher` (only the hasher; no Identity stores, no EF).
 - Login returns the same error for an unknown email and a wrong password, and hashes even when the email is unknown so
   response times do not reveal which emails exist.
+- Login and registration are rate limited per client IP (10 attempts per minute by default, configurable under
+  `RateLimiting:Auth`); extra attempts get `429` with `Retry-After`. Behind nginx the client IP comes from
+  `X-Forwarded-For` (only the last hop is trusted).
 - All SQL is parameterized. Registration relies on the unique constraint (`ON CONFLICT DO NOTHING`), so concurrent
   sign-ups with the same email cannot both succeed.
 - JWT: HMAC-SHA256, 60-minute lifetime, issuer/audience/lifetime validated; invalid JWT settings stop the API at startup.
