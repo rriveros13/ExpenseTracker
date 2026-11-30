@@ -149,11 +149,33 @@ public class ExpenseTests
     }
 
     [Fact]
-    public void Create_WithFutureDate_ReturnsDateInFuture()
+    public void Create_WithDateAfterTodayEverywhereOnEarth_ReturnsDateInFuture()
     {
-        var result = CreateExpense(expenseDate: Today.AddDays(1));
+        // At 12:00 UTC the most advanced time zone (UTC+14) is already on the next day, but not two days ahead.
+        var result = CreateExpense(expenseDate: Today.AddDays(2));
 
         Assert.Equal(ExpenseErrors.DateInFuture, Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public void Create_WithTomorrowInUtcWhileItIsAlreadyTomorrowInUtcPlus14_Succeeds()
+    {
+        // A user in Kiribati (UTC+14) entering their own "today" must not be rejected.
+        var result = CreateExpense(expenseDate: Today.AddDays(1));
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("2026-11-29T09:59:00Z", false)] // 23:59 in UTC+14: the 30th has not started anywhere yet
+    [InlineData("2026-11-29T10:00:00Z", true)] // 00:00 in UTC+14: the 30th has started somewhere
+    public void Create_DecidesTheFutureByTheMostAdvancedTimeZone(string utcNow, bool thirtiethIsValid)
+    {
+        var now = DateTimeOffset.Parse(utcNow, CultureInfo.InvariantCulture);
+
+        var result = Expense.Create(OwnerId, FoodCategoryId, "Groceries", 10m, new DateOnly(2026, 11, 30), now);
+
+        Assert.Equal(thirtiethIsValid, result.IsSuccess);
     }
 
     [Fact]
@@ -167,7 +189,7 @@ public class ExpenseTests
     [Fact]
     public void Create_WithSeveralInvalidFields_ReturnsAllErrors()
     {
-        var result = CreateExpense(description: "", amount: 0m, expenseDate: Today.AddDays(1));
+        var result = CreateExpense(description: "", amount: 0m, expenseDate: Today.AddDays(2));
 
         Assert.Equal(3, result.Errors.Count);
         Assert.Contains(ExpenseErrors.DescriptionRequired, result.Errors);
