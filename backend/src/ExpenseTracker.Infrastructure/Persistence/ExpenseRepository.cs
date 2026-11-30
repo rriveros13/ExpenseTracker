@@ -1,3 +1,4 @@
+using System.Data;
 using ExpenseTracker.Application.Abstractions;
 using ExpenseTracker.Application.Common;
 using ExpenseTracker.Application.Expenses;
@@ -69,8 +70,14 @@ public sealed class ExpenseRepository(NpgsqlDataSource dataSource) : IExpenseRep
             WHERE user_id = @user_id AND expense_date >= @from AND expense_date < @to
             """;
 
+        // Under the default READ COMMITTED each statement sees its own snapshot, so a write committed between the two
+        // would make the total disagree with the page. REPEATABLE READ gives both statements the same snapshot; the
+        // transaction only reads, so it can never fail with a serialization error.
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+
         var items = new List<Expense>();
-        await using (var command = dataSource.CreateCommand(pageSql))
+        await using (var command = new NpgsqlCommand(pageSql, connection, transaction))
         {
             command.Parameters.AddWithValue("user_id", ownerId);
             command.Parameters.AddWithValue("from", range.From);
@@ -85,12 +92,13 @@ public sealed class ExpenseRepository(NpgsqlDataSource dataSource) : IExpenseRep
             }
         }
 
-        await using var countCommand = dataSource.CreateCommand(countSql);
+        await using var countCommand = new NpgsqlCommand(countSql, connection, transaction);
         countCommand.Parameters.AddWithValue("user_id", ownerId);
         countCommand.Parameters.AddWithValue("from", range.From);
         countCommand.Parameters.AddWithValue("to", range.ToExclusive);
         var totalCount = (long)(await countCommand.ExecuteScalarAsync(cancellationToken))!;
 
+        await transaction.CommitAsync(cancellationToken);
         return new PagedList<Expense>(items, page, pageSize, (int)totalCount);
     }
 
