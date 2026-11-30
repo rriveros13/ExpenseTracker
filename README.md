@@ -76,7 +76,8 @@ The backend solution is `backend/ExpenseTracker.slnx` (Visual Studio 2026 / Ride
 cd backend
 dotnet test
 ```
-Docker must be running: the Infrastructure tests start a real PostgreSQL 18 container with Testcontainers.
+Docker must be running: the Infrastructure tests and the full-stack API tests (HTTP → production composition →
+real SQL) start a real PostgreSQL 18 container with Testcontainers.
 
 ```bash
 cd frontend
