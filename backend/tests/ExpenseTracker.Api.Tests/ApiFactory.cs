@@ -1,3 +1,4 @@
+using System.Globalization;
 using ExpenseTracker.Application.Abstractions;
 using ExpenseTracker.Application.Tests.Fakes;
 using ExpenseTracker.Infrastructure.Persistence;
@@ -14,10 +15,16 @@ namespace ExpenseTracker.Api.Tests;
 /// Hosts the real API in memory (routing, auth, controllers, serialization, error handling).
 /// Storage is swapped for an in-memory repository: SQL behavior is covered by the Infrastructure tests.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly InMemoryUserRepository _users = new();
     private readonly InMemoryExpenseRepository _expenses = new();
+
+    /// <summary>
+    /// Login/register attempts allowed per window. High by default so the other endpoint tests, which register and
+    /// log in many users from the same in-memory client, are not throttled; the rate-limit tests lower it.
+    /// </summary>
+    protected virtual int AuthAttemptsPerWindow => 1000;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,6 +34,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Audience", "expense-tracker-api-tests-clients");
         builder.UseSetting("Jwt:SigningKey", "api-tests-only-signing-key-with-32-plus-bytes");
         builder.UseSetting("Jwt:ExpirationMinutes", "60");
+        builder.UseSetting("RateLimiting:Auth:PermitLimit", AuthAttemptsPerWindow.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Auth:WindowSeconds", "60");
 
         builder.ConfigureTestServices(services =>
         {
