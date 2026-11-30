@@ -6,7 +6,7 @@ with a monthly summary per category. Nobody else can see your expenses.
 - **Backend:** ASP.NET Core Web API on .NET 10, Clean Architecture, PostgreSQL 18 with plain parameterized SQL
   (Npgsql; no Entity Framework, Dapper or Mediator), JWT authentication.
 - **Frontend:** Angular 22 (standalone, signals, zoneless) with Angular Material, responsive from 360 px.
-- **Tests:** 185 backend tests (xUnit v3, Testcontainers PostgreSQL, WebApplicationFactory) and 86 frontend tests (Vitest).
+- **Tests:** 203 backend tests (xUnit v3, Testcontainers PostgreSQL, WebApplicationFactory) and 95 frontend tests (Vitest).
 
 The reasoning behind the design, the user story and the trade-offs are in **[PRESENTATION.md](PRESENTATION.md)**.
 The Generative AI exercise is answered in **[GENAI.md](GENAI.md)**.
