@@ -28,6 +28,25 @@ public class MonthPeriodTests
         Assert.False(MonthPeriod.TryParse(value, out _));
     }
 
+    [Theory]
+    [InlineData("1899-12")]
+    [InlineData("3000-01")]
+    [InlineData("9999-12")]
+    public void TryParse_WithMonthOutsideTheSupportedYears_ReturnsFalse(string value)
+    {
+        // 9999-12 would overflow DateOnly when computing the first day of the next month.
+        Assert.False(MonthPeriod.TryParse(value, out _));
+    }
+
+    [Theory]
+    [InlineData("1900-01")]
+    [InlineData("2999-12")]
+    public void TryParse_WithMonthAtTheEdgesOfTheSupportedYears_Succeeds(string value)
+    {
+        Assert.True(MonthPeriod.TryParse(value, out var month));
+        Assert.Equal(value, month.ToString());
+    }
+
     [Fact]
     public void ToDateRange_GoesFromFirstDayToFirstDayOfNextMonth()
     {

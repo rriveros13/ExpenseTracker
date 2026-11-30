@@ -1,4 +1,4 @@
-import { addMonths, currentMonth, isMonth, monthLabel } from './month';
+import { addMonths, currentMonth, EARLIEST_MONTH, isMonth, monthLabel } from './month';
 
 describe('month helpers', () => {
   describe('currentMonth', () => {
@@ -20,6 +20,17 @@ describe('month helpers', () => {
         expect(isMonth(value)).toBe(false);
       },
     );
+
+    // Same supported range as the API. Also avoids JavaScript's Date mapping years 0-99 to 1900-1999.
+    it.each(['0000-01', '0099-12', '1899-12', '3000-01', '9999-12'])('rejects %s, outside 1900-2999', (value) => {
+      expect(isMonth(value)).toBe(false);
+    });
+
+    it('accepts the edges of the supported range', () => {
+      expect(isMonth(EARLIEST_MONTH)).toBe(true);
+      expect(isMonth('2999-12')).toBe(true);
+      expect(EARLIEST_MONTH).toBe('1900-01');
+    });
   });
 
   describe('addMonths', () => {

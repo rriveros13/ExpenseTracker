@@ -104,6 +104,19 @@ public class MonthlyExpensesEndpointsTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(12m, summary?.Total);
     }
 
+    [Theory]
+    [InlineData("/api/expenses?month=9999-12")]
+    [InlineData("/api/expenses/summary?month=9999-12")]
+    [InlineData("/api/expenses?month=1899-12")]
+    public async Task MonthOutsideTheSupportedYears_Returns400InsteadOfAServerError(string url)
+    {
+        var token = await NewUserTokenAsync();
+
+        var response = await _client.SendAsUserAsync(HttpMethod.Get, url, token, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Summary_WithInvalidMonth_Returns400()
     {

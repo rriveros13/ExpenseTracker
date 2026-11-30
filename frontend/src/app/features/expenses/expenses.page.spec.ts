@@ -118,6 +118,14 @@ describe('ExpensesPage', () => {
     expect(element.querySelector<HTMLButtonElement>('button[aria-label="Next month"]')!.disabled).toBe(true);
   });
 
+  it('does not offer months before the earliest supported one', async () => {
+    api.list.mockReturnValue(of(pageOf([])));
+
+    const { element } = await setup('1900-01');
+
+    expect(element.querySelector<HTMLButtonElement>('button[aria-label="Previous month"]')!.disabled).toBe(true);
+  });
+
   it('offers the next month when looking at the past', async () => {
     api.list.mockReturnValue(of(pageOf([])));
 

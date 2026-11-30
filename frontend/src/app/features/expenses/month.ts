@@ -2,6 +2,9 @@
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+// Red phase: the supported range is not enforced yet; implemented in the next commit.
+export const EARLIEST_MONTH = '';
+
 /** The current month on the user's device. */
 export function currentMonth(now: Date = new Date()): string {
   return format(now.getFullYear(), now.getMonth() + 1);
