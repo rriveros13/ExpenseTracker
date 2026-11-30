@@ -51,6 +51,28 @@ public class UserTests
         Assert.Equal("Rodrigo", result.Value.DisplayName);
     }
 
+    // PostgreSQL text cannot store U+0000, and no other control character belongs in a name or an email either.
+    [Theory]
+    [InlineData("Ana\u0000Demo")]
+    [InlineData("Ana\u0007Demo")]
+    [InlineData("Ana\nDemo")]
+    public void Create_WithControlCharacterInDisplayName_ReturnsDisplayNameInvalid(string displayName)
+    {
+        var result = CreateUser(displayName: displayName);
+
+        Assert.Equal(UserErrors.DisplayNameInvalid, Assert.Single(result.Errors));
+    }
+
+    [Theory]
+    [InlineData("ana\u0000@example.com")]
+    [InlineData("ana@exam\u0001ple.com")]
+    public void Create_WithControlCharacterInEmail_ReturnsEmailInvalid(string email)
+    {
+        var result = CreateUser(email: email);
+
+        Assert.Equal(UserErrors.EmailInvalid, Assert.Single(result.Errors));
+    }
+
     [Fact]
     public void Create_WithValidData_StoresHashedPasswordOnly()
     {

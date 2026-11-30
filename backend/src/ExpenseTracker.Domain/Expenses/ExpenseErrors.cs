@@ -21,6 +21,9 @@ public static class ExpenseErrors
     public static readonly Error DescriptionTooLong =
         Error.Validation("description", "expenses.description.too_long", $"Description must be at most {Expense.DescriptionMaxLength} characters.");
 
+    public static readonly Error DescriptionInvalid =
+        Error.Validation("description", "expenses.description.invalid", "Description cannot contain control characters.");
+
     public static readonly Error AmountRequired =
         Error.Validation("amount", "expenses.amount.required", "Amount is required.");
 

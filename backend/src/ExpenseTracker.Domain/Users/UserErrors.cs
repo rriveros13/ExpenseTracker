@@ -26,6 +26,9 @@ public static class UserErrors
     public static readonly Error DisplayNameTooLong =
         Error.Validation("displayName", "users.display_name.too_long", $"Display name must be at most {User.DisplayNameMaxLength} characters.");
 
+    public static readonly Error DisplayNameInvalid =
+        Error.Validation("displayName", "users.display_name.invalid", "Display name cannot contain control characters.");
+
     public static readonly Error PasswordRequired =
         Error.Validation("password", "users.password.required", "Password is required.");
 

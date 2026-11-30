@@ -229,4 +229,27 @@ public class ExpenseTests
         Assert.Equal(25.50m, expense.Amount);
         Assert.Equal(Now, expense.UpdatedAt);
     }
+
+    // PostgreSQL text cannot store U+0000; a one-line description has no use for other control characters either.
+    [Theory]
+    [InlineData("Pay\u0000rent")]
+    [InlineData("Pay\u001Brent")]
+    [InlineData("Pay\nrent")]
+    public void Create_WithControlCharacterInDescription_ReturnsDescriptionInvalid(string description)
+    {
+        var result = CreateExpense(description: description);
+
+        Assert.Equal(ExpenseErrors.DescriptionInvalid, Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public void Update_WithControlCharacterInDescription_ReturnsDescriptionInvalidAndKeepsOriginalValues()
+    {
+        var expense = CreateExpense(description: "Groceries").Value;
+
+        var result = expense.Update(FoodCategoryId, "Pay\u0000rent", 30m, Today, Now.AddHours(2));
+
+        Assert.Equal(ExpenseErrors.DescriptionInvalid, Assert.Single(result.Errors));
+        Assert.Equal("Groceries", expense.Description);
+    }
 }

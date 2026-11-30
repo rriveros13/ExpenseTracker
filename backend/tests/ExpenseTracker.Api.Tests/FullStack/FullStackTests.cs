@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using ExpenseTracker.Application.Categories;
 using ExpenseTracker.Application.Common;
 using ExpenseTracker.Application.Expenses;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ExpenseTracker.Api.Tests.FullStack;
 
@@ -83,6 +84,47 @@ public class FullStackTests(PostgresApiFactory factory) : IClassFixture<Postgres
             [HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.NotFound],
             new[] { read.StatusCode, change.StatusCode, delete.StatusCode });
         Assert.Equal("Private", (await ownerView.Content.ReadFromJsonAsync<ExpenseResponse>(Ct))!.Description);
+    }
+
+    // PostgreSQL text cannot store U+0000 (SQLSTATE 22021). Every text input must stop it before the database,
+    // otherwise the request ends in a 500.
+    [Theory]
+    [InlineData("email")]
+    [InlineData("displayName")]
+    public async Task RegisteringWithANullCharacterIsAValidationErrorNotAServerError(string field)
+    {
+        var email = ApiTestHelpers.UniqueEmail();
+        var body = field == "email"
+            ? new { email = email.Replace("@", "\u0000@", StringComparison.Ordinal), displayName = "Ana", password = ApiTestHelpers.Password }
+            : new { email, displayName = "A\u0000na", password = ApiTestHelpers.Password };
+
+        var response = await _client.PostAsJsonAsync("/api/users", body, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct);
+        Assert.Contains(field, problem!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task LoggingInWithANullCharacterInTheEmailIsAnsweredAsInvalidCredentials()
+    {
+        var response = await _client.LoginAsync("a\u0000b@example.com", ApiTestHelpers.Password, Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ExpenseDescriptionWithANullCharacterIsAValidationErrorNotAServerError()
+    {
+        var token = (await _client.RegisterAndLoginAsync(Ct)).AccessToken;
+
+        var response = await _client.SendAsUserAsync(
+            HttpMethod.Post, "/api/expenses", token, Ct,
+            new { categoryId = await CategoryIdAsync("Food"), description = "Pay\u0000rent", amount = 10m, expenseDate = Yesterday });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct);
+        Assert.Contains("description", problem!.Errors.Keys);
     }
 
     [Fact]
