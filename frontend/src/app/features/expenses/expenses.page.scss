@@ -35,13 +35,53 @@
   color: var(--mat-sys-error);
 }
 
+// Bordered surface shared by the table, the empty state and the error state.
+.panel {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container-lowest);
+  overflow: hidden;
+}
+
 .message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   padding: 32px 16px;
   text-align: center;
+
+  p {
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.message-icon {
+  width: 48px;
+  height: 48px;
+  font-size: 48px;
+  color: var(--mat-sys-outline);
 }
 
 .expenses-table {
   width: 100%;
+  --mat-table-background-color: transparent;
+  --mat-paginator-container-background-color: transparent;
+
+  th {
+    font: var(--mat-sys-title-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  tr[mat-row]:hover {
+    background: var(--mat-sys-surface-container-low);
+  }
+}
+
+.panel mat-paginator {
+  --mat-paginator-container-background-color: transparent;
+  border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .numeric {

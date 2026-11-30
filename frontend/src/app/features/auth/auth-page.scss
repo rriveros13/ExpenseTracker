@@ -1,15 +1,32 @@
-// Shared by the login and register pages: a centered card that fills small screens.
+// Shared by the login and register pages: brand and a centered card that fills small screens.
 :host {
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 16px;
   min-height: 100%;
   padding: 16px;
   box-sizing: border-box;
 }
 
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-headline-small);
+
+  mat-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+  }
+}
+
 .auth-card {
   width: 100%;
   max-width: 420px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
 }
 
 form {

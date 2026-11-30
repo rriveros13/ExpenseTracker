@@ -141,6 +141,29 @@ describe('ExpenseFormPage', () => {
     expect(element.querySelector('mat-error')?.textContent).toContain('Expense date cannot be in the future.');
   });
 
+  it('hides the form when the expense cannot be loaded, so nothing can overwrite it unseen', async () => {
+    expensesApi.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    const { element } = await setup('expense-1');
+
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Something went wrong');
+    expect(expensesApi.update).not.toHaveBeenCalled();
+  });
+
+  it('shows the form after a successful retry', async () => {
+    expensesApi.get
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(of(stored));
+    const { fixture, element } = await setup('expense-1');
+
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await fixture.whenStable();
+
+    expect(expensesApi.get).toHaveBeenCalledTimes(2);
+    expect(input(element, 'description').value).toBe('Supermarket');
+  });
+
   it('tells the user when the expense to edit does not exist', async () => {
     expensesApi.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
 

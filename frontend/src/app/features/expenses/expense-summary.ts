@@ -8,8 +8,9 @@ import { ExpenseSummary } from '../../core/models/api.models';
   selector: 'app-expense-summary',
   imports: [DecimalPipe, MatCardModule],
   template: `
-    <mat-card appearance="outlined">
+    <mat-card appearance="outlined" class="summary-card">
       <mat-card-content>
+        <p class="caption">Total spent</p>
         <div class="totals">
           <span class="total">{{ summary().total | number: '1.2-2' }}</span>
           <span class="count">{{ summary().count }} {{ summary().count === 1 ? 'expense' : 'expenses' }}</span>
@@ -32,11 +33,22 @@ import { ExpenseSummary } from '../../core/models/api.models';
     </mat-card>
   `,
   styles: `
+    .summary-card {
+      --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
+      padding-top: 8px;
+    }
+
+    .caption {
+      margin: 0;
+      font: var(--mat-sys-label-large);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
     .totals {
       display: flex;
       align-items: baseline;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
 
     .total {

@@ -30,16 +30,20 @@
 @if (current.status === 'loading') {
   <mat-progress-bar mode="indeterminate" aria-label="Loading expenses" />
 } @else if (current.status === 'error') {
-  <div class="message" role="alert">
+  <div class="message panel" role="alert">
+    <mat-icon class="message-icon" aria-hidden="true">cloud_off</mat-icon>
     <p>{{ current.message }}</p>
     <button mat-stroked-button type="button" (click)="reload()">Try again</button>
   </div>
 } @else if (current.value.totalCount === 0) {
-  <div class="message">
+  <div class="message panel">
+    <mat-icon class="message-icon" aria-hidden="true">receipt_long</mat-icon>
     <p>No expenses in {{ selectedMonthLabel() }}.</p>
     <a mat-stroked-button routerLink="/expenses/new">Add an expense</a>
   </div>
 } @else {
+  <!-- On wide screens the table and its paginator sit in a bordered panel; phones show plain cards. -->
+  <div [class.panel]="!isHandset()">
   @if (isHandset()) {
     <ul class="cards">
       @for (expense of current.value.items; track expense.id) {
@@ -112,4 +116,5 @@
     (page)="changePage($event)"
     aria-label="Choose a page of expenses"
   />
+  </div>
 }
