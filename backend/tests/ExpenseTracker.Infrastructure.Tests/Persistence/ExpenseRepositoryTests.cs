@@ -111,6 +111,45 @@ public class ExpenseRepositoryTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task ListAsync_WhileAnotherRequestKeepsAddingAndDeleting_ReturnsItemsAndTotalFromTheSameSnapshot()
+    {
+        // The page and the total are two statements. If another request commits between them, the total must still
+        // describe the same data as the items; otherwise the UI shows "4 expenses" next to 3 rows.
+        var ownerId = await CreateOwnerAsync();
+        var food = await CategoryIdAsync("Food");
+        for (var day = 1; day <= 3; day++)
+        {
+            await _repository.AddAsync(NewExpense(ownerId, food, Today.AddDays(-day)), Ct);
+        }
+
+        using var stopWriting = new CancellationTokenSource();
+        var writes = 0;
+        var writer = Task.Run(async () =>
+        {
+            while (!stopWriting.IsCancellationRequested)
+            {
+                var extra = NewExpense(ownerId, food, Today);
+                await _repository.AddAsync(extra, Ct);
+                await _repository.DeleteAsync(extra.Id, ownerId, Ct);
+                writes++;
+            }
+        }, Ct);
+
+        var snapshots = new List<PagedList<Expense>>();
+        for (var read = 0; read < 200; read++)
+        {
+            snapshots.Add(await _repository.ListAsync(ownerId, DateRange.All, page: 1, pageSize: 10, Ct));
+        }
+
+        await stopWriting.CancelAsync();
+        await writer;
+
+        // Never more than 4 rows with a page size of 10, so a consistent page holds exactly TotalCount items.
+        Assert.True(writes > 0, "The concurrent writer never ran, so the test proved nothing.");
+        Assert.Equal(0, snapshots.Count(snapshot => snapshot.Items.Count != snapshot.TotalCount));
+    }
+
+    [Fact]
     public async Task ListAsync_WithRange_ReturnsOnlyExpensesInsideItIncludingBothEdgesOfTheMonth()
     {
         var ownerId = await CreateOwnerAsync();
