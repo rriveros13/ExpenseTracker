@@ -6,6 +6,35 @@ in [GENAI.md](GENAI.md).
 
 ---
 
+## How I approached the exercise
+
+1. **Requirements first.** I listed every requirement from the exercise and the recruiter's email, including the
+   hard constraints: no Entity Framework, Dapper or Mediator; TDD; `GENAI.md` at the root; one public repository; no
+   symlinks. That list became the table in [section 2](#2-requirements-and-where-they-are-met).
+2. **A domain small enough to finish well, with real rules.** Personal expenses involve ownership, money, dates and
+   a monthly summary. I wrote the user story and the business rules before any code.
+3. **Priorities.** Mandatory requirements first. Then extras that make the project easy to review and run: the
+   monthly summary, Docker Compose, CI and a `.http` file. Roles were the first item I would cut if time ran short,
+   and I cut them.
+4. **Backend from the inside out, in TDD slices.** Domain, then Application, then Infrastructure against a real
+   PostgreSQL, then the API. Each slice was a commit of failing tests followed by the code that made them pass:
+   users and login first, then expenses, then the month filter and the summary.
+5. **Frontend on top of a tested core.** The auth service, interceptor and guards came first, test first; then the
+   pages.
+6. **Make it runnable by anyone.** One `docker compose up --build` with demo data, a CI pipeline and the README.
+7. **Review and harden.** An independent review of the finished repository found real issues. I fixed them, test
+   first wherever a test could catch the problem, and a second review found one more
+   ([section 7](#7-pre-submission-review)).
+8. **The GenAI exercise for real.** I ran the prompt in a fresh AI session, reviewed the output, proved its bugs with
+   failing tests and fixed them ([GENAI.md](GENAI.md)).
+9. **Final check as a reviewer would do it.** I cloned the repository from scratch, started it on an empty database
+   and walked through every screen, at 360 px too, with the browser console open.
+
+Throughout, an AI assistant was my pair programmer, while I set the direction, approved each step and made every
+commit ([section 8](#8-how-i-used-ai)).
+
+---
+
 ## 1. The product
 
 ### User story
