@@ -25,7 +25,17 @@ public sealed class AuthService(IUserRepository users, IPasswordHasher passwordH
         }
 
         var password = request.Password!;
-        var user = await users.GetByEmailAsync(User.NormalizeEmail(request.Email), cancellationToken);
+        var email = User.NormalizeEmail(request.Email);
+
+        // Registration rejects control characters, so no account can have such an email. Skipping the query also
+        // keeps U+0000 away from PostgreSQL, which cannot receive it. Hash anyway so the response time stays uniform.
+        if (email.Any(char.IsControl))
+        {
+            _ = passwordHasher.Hash(password);
+            return AuthErrors.InvalidCredentials;
+        }
+
+        var user = await users.GetByEmailAsync(email, cancellationToken);
 
         if (user is null)
         {

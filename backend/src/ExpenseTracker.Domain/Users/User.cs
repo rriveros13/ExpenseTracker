@@ -99,7 +99,13 @@ public sealed partial class User
             return UserErrors.DisplayNameRequired;
         }
 
-        return displayName.Length > DisplayNameMaxLength ? UserErrors.DisplayNameTooLong : null;
+        if (displayName.Length > DisplayNameMaxLength)
+        {
+            return UserErrors.DisplayNameTooLong;
+        }
+
+        // Control characters have no place in a name, and PostgreSQL text cannot even store U+0000.
+        return displayName.Any(char.IsControl) ? UserErrors.DisplayNameInvalid : null;
     }
 
     private static Error? ValidatePassword(string? password)
@@ -117,7 +123,8 @@ public sealed partial class User
         return password.Length > PasswordMaxLength ? UserErrors.PasswordTooLong : null;
     }
 
-    // Pragmatic format check: something@something.something, no spaces, a single '@'.
-    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    // Pragmatic format check: something@something.something, a single '@', no spaces and no control characters
+    // (\p{Cc}, which includes U+0000: PostgreSQL text cannot store it).
+    [GeneratedRegex(@"^[^@\s\p{Cc}]+@[^@\s\p{Cc}]+\.[^@\s\p{Cc}]+$")]
     private static partial Regex EmailPattern();
 }

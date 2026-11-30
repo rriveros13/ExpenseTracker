@@ -135,10 +135,13 @@ public sealed class Expense
     private static Error? ValidateCategory(Guid? categoryId) =>
         categoryId is null || categoryId == Guid.Empty ? ExpenseErrors.CategoryRequired : null;
 
-    private static Error? ValidateDescription(string description) => description.Length switch
+    // A description is one line of text: control characters are rejected, including U+0000, which PostgreSQL
+    // text cannot store (it used to end the request in a 500).
+    private static Error? ValidateDescription(string description) => description switch
     {
-        0 => ExpenseErrors.DescriptionRequired,
-        > DescriptionMaxLength => ExpenseErrors.DescriptionTooLong,
+        { Length: 0 } => ExpenseErrors.DescriptionRequired,
+        { Length: > DescriptionMaxLength } => ExpenseErrors.DescriptionTooLong,
+        _ when description.Any(char.IsControl) => ExpenseErrors.DescriptionInvalid,
         _ => null,
     };
 
